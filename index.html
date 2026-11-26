@@ -613,7 +613,7 @@
     border-radius: 10px;
     background: #fff;
     padding: 7px 8px;
-    font-size: 13px;
+    font-size: 16px;
   }
 
   .pop-extra textarea { resize: vertical; min-height: 58px; }
@@ -2174,16 +2174,49 @@ function renderPopover() {
 function positionPopover(anchor) {
   const pop = document.getElementById("popover");
   const rect = anchor.getBoundingClientRect();
+  const vv = window.visualViewport;
+  const originLeft = vv ? vv.offsetLeft : 0;
+  const originTop = vv ? vv.offsetTop : 0;
+  const viewWidth = vv ? vv.width : window.innerWidth;
+  const viewHeight = vv ? vv.height : window.innerHeight;
   const width = pop.offsetWidth;
   const height = pop.offsetHeight;
   let left = rect.left;
   let top = rect.bottom + 8;
-  if (left + width > window.innerWidth - 12) left = window.innerWidth - width - 12;
+  if (left + width > viewWidth - 12) left = viewWidth - width - 12;
   if (left < 12) left = 12;
-  if (top + height > window.innerHeight - 12) top = rect.top - height - 8;
+  if (top + height > viewHeight - 12) top = rect.top - height - 8;
+  if (top + height > viewHeight - 12) top = Math.max(8, viewHeight - height - 12);
   if (top < 8) top = 8;
-  pop.style.left = left + "px";
-  pop.style.top = top + "px";
+  pop.style.left = (originLeft + left) + "px";
+  pop.style.top = (originTop + top) + "px";
+}
+
+let keepPopoverOpen = false;
+let keepPopoverTimer = 0;
+
+function popoverFieldFocused() {
+  const active = document.activeElement;
+  return !!(active && active.closest && active.closest("#popover"));
+}
+
+function holdPopoverOpen() {
+  keepPopoverOpen = true;
+  clearTimeout(keepPopoverTimer);
+  keepPopoverTimer = setTimeout(() => {
+    keepPopoverOpen = false;
+  }, 800);
+}
+
+function repositionOpenPopover() {
+  if (!popoverDate) return;
+  const button = document.querySelector('.day[data-date="' + popoverDate + '"]:not(.is-outside)')
+    || document.querySelector('.day[data-date="' + popoverDate + '"]');
+  if (!button) {
+    closePopover();
+    return;
+  }
+  positionPopover(button);
 }
 
 function openPopover(iso, anchor) {
@@ -2197,6 +2230,8 @@ function openPopover(iso, anchor) {
 function closePopover() {
   if (!popoverDate) return;
   popoverDate = null;
+  keepPopoverOpen = false;
+  clearTimeout(keepPopoverTimer);
   document.getElementById("popover").hidden = true;
   document.querySelectorAll(".day.is-selected").forEach((node) => node.classList.remove("is-selected"));
 }
@@ -2530,7 +2565,10 @@ function bind() {
     if (!button) return;
     onDayClick(button.dataset.date, button);
   });
-  document.getElementById("popover").addEventListener("click", (event) => {
+  const popover = document.getElementById("popover");
+  popover.addEventListener("pointerdown", holdPopoverOpen);
+  popover.addEventListener("focusin", holdPopoverOpen);
+  popover.addEventListener("click", (event) => {
     event.stopPropagation();
     const button = event.target.closest("button");
     if (!button) return;
@@ -2555,8 +2593,29 @@ function bind() {
       renderTools();
     }
   });
-  window.addEventListener("scroll", () => closePopover(), true);
-  window.addEventListener("resize", () => closePopover());
+  // A phone keyboard scrolls and resizes the page. That must not close the day window.
+  window.addEventListener("scroll", (event) => {
+    if (!popoverDate) return;
+    const target = event.target;
+    if (target && target.closest && target.closest("#popover")) return;
+    if (keepPopoverOpen || popoverFieldFocused()) {
+      repositionOpenPopover();
+      return;
+    }
+    closePopover();
+  }, true);
+  window.addEventListener("resize", repositionOpenPopover);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", repositionOpenPopover);
+    window.visualViewport.addEventListener("scroll", () => {
+      if (!popoverDate) return;
+      if (keepPopoverOpen || popoverFieldFocused()) {
+        repositionOpenPopover();
+        return;
+      }
+      closePopover();
+    });
+  }
 }
 
 function init() {
