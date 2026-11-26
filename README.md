@@ -2,7 +2,7 @@
 
 A month calendar for a workout split that can bend. Skip a session or take a vacation, and the plan shifts so you still get the same workouts and the same rest days. It runs in the browser. Nothing is sent to a server.
 
-Open it here: [ronin-kuko.github.io/workout-calendar](https://ronin-kuko.github.io/workout-calendar/)
+Open it here: [wc.ironsanctum.com](https://wc.ironsanctum.com/)
 
 You can also download `index.html` and double-click it. Safari and Chrome both work.
 
