@@ -551,8 +551,12 @@
     position: fixed;
     z-index: 30;
     width: min(320px, calc(100vw - 24px));
-    max-height: calc(100vh - 16px);
-    overflow: auto;
+    max-height: calc(100dvh - 16px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
     background: var(--paper);
     border: 1px solid var(--line);
     border-radius: 14px;
@@ -2171,6 +2175,31 @@ function renderPopover() {
   pop.hidden = false;
 }
 
+let lockedScrollY = 0;
+
+function lockPageScroll() {
+  if (document.body.dataset.scrollLocked === "true") return;
+  holdPopoverOpen();
+  lockedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+  document.body.dataset.scrollLocked = "true";
+  document.body.style.position = "fixed";
+  document.body.style.top = "-" + lockedScrollY + "px";
+  document.body.style.left = "0";
+  document.body.style.right = "0";
+  document.body.style.width = "100%";
+}
+
+function unlockPageScroll() {
+  if (document.body.dataset.scrollLocked !== "true") return;
+  document.body.dataset.scrollLocked = "";
+  document.body.style.position = "";
+  document.body.style.top = "";
+  document.body.style.left = "";
+  document.body.style.right = "";
+  document.body.style.width = "";
+  window.scrollTo(0, lockedScrollY);
+}
+
 function positionPopover(anchor) {
   const pop = document.getElementById("popover");
   const rect = anchor.getBoundingClientRect();
@@ -2179,6 +2208,17 @@ function positionPopover(anchor) {
   const originTop = vv ? vv.offsetTop : 0;
   const viewWidth = vv ? vv.width : window.innerWidth;
   const viewHeight = vv ? vv.height : window.innerHeight;
+  const keyboardOpen = window.innerHeight - viewHeight > 80;
+  const narrow = viewWidth < 800;
+  pop.style.maxHeight = Math.max(160, viewHeight - 16) + "px";
+  pop.style.width = "";
+  if (narrow || keyboardOpen) {
+    const width = Math.min(420, viewWidth - 24);
+    pop.style.width = width + "px";
+    pop.style.left = (originLeft + (viewWidth - width) / 2) + "px";
+    pop.style.top = (originTop + 8) + "px";
+    return;
+  }
   const width = pop.offsetWidth;
   const height = pop.offsetHeight;
   let left = rect.left;
@@ -2190,6 +2230,30 @@ function positionPopover(anchor) {
   if (top < 8) top = 8;
   pop.style.left = (originLeft + left) + "px";
   pop.style.top = (originTop + top) + "px";
+}
+
+function revealPopoverField(field) {
+  const pop = document.getElementById("popover");
+  if (!field || !pop.contains(field)) return;
+  let follow = field;
+  let node = field.nextElementSibling;
+  while (node && node.parentElement === field.parentElement) {
+    if (node.tagName === "BUTTON") {
+      follow = node;
+      break;
+    }
+    node = node.nextElementSibling;
+  }
+  const popRect = pop.getBoundingClientRect();
+  const followRect = follow.getBoundingClientRect();
+  if (followRect.bottom > popRect.bottom - 8) {
+    pop.scrollTop += followRect.bottom - (popRect.bottom - 8);
+  }
+  const fieldRect = field.getBoundingClientRect();
+  const nextPopRect = pop.getBoundingClientRect();
+  if (fieldRect.top < nextPopRect.top + 8) {
+    pop.scrollTop -= (nextPopRect.top + 8) - fieldRect.top;
+  }
 }
 
 let keepPopoverOpen = false;
@@ -2217,12 +2281,14 @@ function repositionOpenPopover() {
     return;
   }
   positionPopover(button);
+  if (popoverFieldFocused()) revealPopoverField(document.activeElement);
 }
 
 function openPopover(iso, anchor) {
   popoverDate = iso;
   renderCalendar();
   renderPopover();
+  lockPageScroll();
   const button = document.querySelector('.day[data-date="' + iso + '"]') || anchor;
   positionPopover(button);
 }
@@ -2234,6 +2300,7 @@ function closePopover() {
   clearTimeout(keepPopoverTimer);
   document.getElementById("popover").hidden = true;
   document.querySelectorAll(".day.is-selected").forEach((node) => node.classList.remove("is-selected"));
+  unlockPageScroll();
 }
 
 function commitSequence(dateISO, seq, resetDraft) {
@@ -2567,7 +2634,15 @@ function bind() {
   });
   const popover = document.getElementById("popover");
   popover.addEventListener("pointerdown", holdPopoverOpen);
-  popover.addEventListener("focusin", holdPopoverOpen);
+  popover.addEventListener("focusin", () => {
+    holdPopoverOpen();
+    requestAnimationFrame(() => revealPopoverField(document.activeElement));
+  });
+  document.addEventListener("touchmove", (event) => {
+    if (!popoverDate) return;
+    if (event.target.closest && event.target.closest("#popover")) return;
+    event.preventDefault();
+  }, { passive: false });
   popover.addEventListener("click", (event) => {
     event.stopPropagation();
     const button = event.target.closest("button");
@@ -2598,6 +2673,7 @@ function bind() {
     if (!popoverDate) return;
     const target = event.target;
     if (target && target.closest && target.closest("#popover")) return;
+    if (document.body.dataset.scrollLocked === "true") return;
     if (keepPopoverOpen || popoverFieldFocused()) {
       repositionOpenPopover();
       return;
@@ -2609,11 +2685,7 @@ function bind() {
     window.visualViewport.addEventListener("resize", repositionOpenPopover);
     window.visualViewport.addEventListener("scroll", () => {
       if (!popoverDate) return;
-      if (keepPopoverOpen || popoverFieldFocused()) {
-        repositionOpenPopover();
-        return;
-      }
-      closePopover();
+      repositionOpenPopover();
     });
   }
 }
@@ -2677,6 +2749,7 @@ function runDomSelfTest() {
     view = { y: parts[0], m: parts[1] - 1 };
     popoverDate = null;
     document.getElementById("popover").hidden = true;
+    unlockPageScroll();
     exitRangeMode();
     renderEditorList();
     refresh();
@@ -2774,6 +2847,7 @@ function runDomSelfTest() {
   view = { y: parts[0], m: parts[1] - 1 };
   popoverDate = null;
   document.getElementById("popover").hidden = true;
+  unlockPageScroll();
   exitRangeMode();
   renderEditorList();
   refresh();
