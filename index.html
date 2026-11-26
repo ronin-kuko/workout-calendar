@@ -1,0 +1,2731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Training calendar</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23221f1b' width='32' height='32' rx='6'/%3E%3Crect x='7' y='9' width='18' height='15' rx='2' fill='none' stroke='%23f6f1e8' stroke-width='2'/%3E%3Cpath stroke='%23c4492c' stroke-width='2' d='M7 14h18'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #e7e1d6;
+    --paper: #fffcf7;
+    --ink: #221f1b;
+    --muted: #6f675e;
+    --line: #e4dcd0;
+    --soft: #f3eee6;
+    --teal: #0f6e62;
+    --clay: #a33b24;
+    --today: #c4492c;
+    --shadow: 0 16px 40px rgba(55, 40, 15, 0.06);
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--sans);
+    background:
+      radial-gradient(1100px 420px at 0% -10%, #f7f2e8 0%, transparent 55%),
+      radial-gradient(800px 380px at 100% 0%, #e4efe9 0%, transparent 50%),
+      var(--bg);
+    min-height: 100vh;
+  }
+
+  button, input { font: inherit; color: inherit; }
+
+  button { cursor: pointer; }
+
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  :focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: 2px;
+  }
+
+  .wrap {
+    width: min(1180px, calc(100% - 32px));
+    margin: 0 auto;
+    padding-bottom: 48px;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 8;
+    padding: 14px 0 12px;
+    background: rgba(231, 225, 214, 0.92);
+    backdrop-filter: blur(12px);
+  }
+
+  .topbar-inner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 22px;
+    align-items: stretch;
+    justify-content: space-between;
+  }
+
+  .kicker {
+    margin: 0 0 2px;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--teal);
+    font-weight: 700;
+  }
+
+  h1 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 32px;
+    font-weight: 560;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+
+  h2 {
+    margin: 0 0 8px;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+
+  .today-card {
+    flex: 1 1 280px;
+    max-width: 460px;
+    background: var(--ink);
+    color: #f6f1e8;
+    border-radius: 16px;
+    padding: 12px 14px 12px 16px;
+    box-shadow: var(--shadow);
+    border-left: 6px solid var(--tone, #c4492c);
+  }
+
+  .today-kicker {
+    margin: 0;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #c8bfb2;
+    font-weight: 700;
+  }
+
+  .today-session {
+    margin: 3px 0 2px;
+    font-family: var(--serif);
+    font-size: 28px;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+
+  .today-next, .today-meta {
+    margin: 0;
+    color: #d9d0c4;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    align-self: center;
+  }
+
+  .nav strong {
+    font-family: var(--serif);
+    font-size: 18px;
+    font-weight: 560;
+    letter-spacing: -0.02em;
+    min-width: 12ch;
+  }
+
+  .btn {
+    border: 1px solid #d5cdc0;
+    background: var(--paper);
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 650;
+  }
+
+  .btn:hover { border-color: #b7ad9e; }
+
+  .btn-primary {
+    background: var(--ink);
+    color: #f6f1e8;
+    border-color: var(--ink);
+  }
+
+  .btn-primary:hover { background: #3a342c; }
+
+  .btn.is-on, .btn[aria-pressed="true"] {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: white;
+  }
+
+  .btn-small { padding: 4px 8px; font-size: 12px; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 332px;
+    gap: 22px;
+    align-items: start;
+  }
+
+  .strip {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px 14px 14px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow);
+  }
+
+  .strip-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: baseline;
+    font-size: 13px;
+  }
+
+  .strip-head span:first-child { font-weight: 750; }
+
+  .strip-head span:last-child { color: var(--muted); }
+
+  .strip-note {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .strip ol {
+    display: flex;
+    gap: 6px;
+    list-style: none;
+    padding: 0;
+    margin: 10px 0 0;
+    flex-wrap: wrap;
+  }
+
+  .strip li {
+    flex: 1 1 90px;
+    min-width: 86px;
+    background: var(--soft);
+    border-radius: 10px;
+    padding: 7px 8px 6px;
+    border-top: 3px solid var(--tone, #ddd4c6);
+  }
+
+  .strip li.is-done { opacity: 0.5; }
+
+  .strip li.is-today {
+    background: var(--ink);
+    color: #f6f1e8;
+  }
+
+  .strip li.is-next { box-shadow: inset 0 0 0 2px var(--teal); }
+
+  .pill-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 750;
+    line-height: 1.25;
+  }
+
+  .pill-date {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .strip li.is-today .pill-date { color: #c8bfb2; }
+
+  .start-note {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .month {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 16px 14px 12px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow);
+  }
+
+  .month-title {
+    margin: 0 4px 10px;
+    font-family: var(--serif);
+    font-size: 28px;
+    font-weight: 560;
+    letter-spacing: -0.03em;
+  }
+
+  .weekdays, .grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .weekdays span {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-bottom: 4px;
+  }
+
+  .day {
+    appearance: none;
+    text-align: left;
+    min-height: 86px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    padding: 6px 6px 7px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+  }
+
+  .day:hover { background: #f6f1e8; }
+
+  .day.is-outside { opacity: 0.42; }
+
+  .day.is-today { box-shadow: inset 0 0 0 2px var(--today); }
+
+  .day.is-selected { background: #f6f1e8; }
+
+  .day.in-range { background: #e5f3ef; }
+
+  .day.range-edge { box-shadow: inset 0 0 0 2px var(--teal); }
+
+  body.is-ranging .day { cursor: crosshair; }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    font-weight: 750;
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+  }
+
+  .day.is-today .num {
+    background: var(--today);
+    color: white;
+  }
+
+  .chip {
+    margin-top: 6px;
+    border-radius: 8px;
+    padding: 5px 7px;
+    font-size: 12.5px;
+    font-weight: 750;
+    line-height: 1.25;
+    overflow-wrap: break-word;
+  }
+
+  .day.kind-training .chip {
+    background: var(--tone, var(--teal));
+    color: var(--tone-fg, white);
+  }
+
+  .day.kind-rest .chip {
+    background: transparent;
+    color: #5e574c;
+    padding-left: 2px;
+    font-weight: 680;
+  }
+
+  .day.source-skipped .chip { color: var(--clay); }
+
+  .day.kind-vacation .chip {
+    background: #f6e2b3;
+    color: #6a4b09;
+  }
+
+  .day.kind-empty .chip {
+    color: #b3ab9f;
+    font-weight: 600;
+    padding-left: 2px;
+  }
+
+  .day.has-custom .chip {
+    background: #1f4e63;
+    color: #f4fbff;
+    padding: 5px 7px;
+  }
+
+  .day-note {
+    margin-top: 3px;
+    font-size: 10.5px;
+    line-height: 1.25;
+    color: var(--muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .sub {
+    margin-top: 4px;
+    font-size: 10.5px;
+    line-height: 1.25;
+    color: var(--muted);
+    padding: 0 2px;
+  }
+
+  .day.source-skipped .sub { color: var(--clay); }
+
+  .sidebar {
+    position: sticky;
+    top: 150px;
+    max-height: calc(100vh - 166px);
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-bottom: 8px;
+  }
+
+  .panel {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 14px;
+    box-shadow: var(--shadow);
+  }
+
+  .help, .editor-note, #range-status, .saved-note {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .summary {
+    margin: 0 0 10px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .summary.warn { color: var(--clay); font-weight: 650; }
+
+  .seq-row {
+    display: grid;
+    grid-template-columns: auto auto 8px minmax(0, 1fr) auto auto;
+    gap: 4px;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+
+  .swatch {
+    width: 8px;
+    height: 22px;
+    border-radius: 99px;
+    background: var(--tone, #ddd4c6);
+  }
+
+  .seq-row input {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+
+  .icon-btn {
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 8px;
+    width: 26px;
+    height: 28px;
+    padding: 0;
+    line-height: 1;
+  }
+
+  .seg { display: flex; }
+
+  .seg button {
+    border: 1px solid var(--line);
+    background: #fff;
+    padding: 5px 6px;
+    font-size: 11px;
+    font-weight: 750;
+  }
+
+  .seg button[aria-pressed="true"] {
+    background: var(--ink);
+    color: #f6f1e8;
+    border-color: var(--ink);
+  }
+
+  .seg button:first-child { border-radius: 8px 0 0 8px; }
+
+  .seg button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+
+  .add-row, .apply-row, .next-row, .range-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .add-row { margin: 8px 0 12px; }
+
+  .apply-row label, .next-row {
+    font-size: 13px;
+  }
+
+  input[type="date"], input[type="number"] {
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+
+  input[type="number"] { width: 64px; }
+
+  .editor-note { margin: 8px 0 0; }
+
+  .editor-note strong { color: var(--clay); font-weight: 750; }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .legend i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    margin-right: 5px;
+    vertical-align: -1px;
+  }
+
+  .legend .lg-train { background: var(--teal); }
+  .legend .lg-rest { background: #ddd4c6; box-shadow: inset 0 0 0 1px #c9bfb1; }
+  .legend .lg-vac { background: #f0c36a; }
+  .legend .lg-today { background: var(--today); }
+  .legend .lg-extra { background: #1f4e63; }
+
+  .text-btn {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: var(--muted);
+    font-size: 12px;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  #popover {
+    position: fixed;
+    z-index: 30;
+    width: min(320px, calc(100vw - 24px));
+    max-height: calc(100vh - 16px);
+    overflow: auto;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 18px 50px rgba(40, 30, 10, 0.18);
+    padding: 14px;
+  }
+
+  #popover[hidden], #toast[hidden], #test-banner[hidden] { display: none; }
+
+  .pop-date {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .pop-label {
+    margin: 4px 0 6px;
+    font-family: var(--serif);
+    font-size: 26px;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+  }
+
+  .pop-note {
+    margin: 0 0 12px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #3d3832;
+  }
+
+  .pop-actions { display: flex; flex-direction: column; gap: 6px; }
+
+  .pop-actions .btn { width: 100%; border-radius: 10px; }
+
+  .pop-extra {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .pop-extra label {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 750;
+    color: var(--muted);
+  }
+
+  .pop-extra input,
+  .pop-extra textarea {
+    width: 100%;
+    border: 1px solid #d5cdc0;
+    border-radius: 10px;
+    background: #fff;
+    padding: 7px 8px;
+    font-size: 13px;
+  }
+
+  .pop-extra textarea { resize: vertical; min-height: 58px; }
+
+  .pop-hint {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--muted);
+  }
+
+  #toast {
+    position: fixed;
+    z-index: 40;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    background: var(--ink);
+    color: #f6f1e8;
+    border-radius: 999px;
+    padding: 10px 14px;
+    font-size: 13px;
+    max-width: min(520px, calc(100vw - 24px));
+    box-shadow: var(--shadow);
+  }
+
+  #test-banner {
+    background: #a33b24;
+    color: white;
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { position: static; max-height: none; }
+    h1 { font-size: 28px; }
+  }
+
+  @media (max-width: 720px) {
+    .wrap { width: min(1180px, calc(100% - 16px)); }
+    .day { min-height: 68px; padding: 4px; }
+    .chip { font-size: 11px; }
+    .month-title { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <p class="kicker">Flexible plan</p>
+        <h1>Training calendar</h1>
+      </div>
+      <div class="today-card" id="today-card" style="--tone:#c4492c"></div>
+      <div class="nav">
+        <button class="btn" id="jump-today" type="button">Today</button>
+        <button class="btn" id="prev-month" type="button">Previous</button>
+        <button class="btn" id="next-month" type="button">Next</button>
+        <button class="btn" id="add-month" type="button">Add month</button>
+        <button class="btn" id="fewer-months" type="button" hidden>Fewer</button>
+        <strong id="range-label"></strong>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <section class="board">
+      <div id="cycle-strip"></div>
+      <p class="start-note" id="start-note" hidden></p>
+      <div id="calendar"></div>
+    </section>
+
+    <aside class="sidebar" id="sidebar">
+      <section class="panel" id="editor">
+        <h2>Sequence</h2>
+        <p class="summary" id="editor-summary"></p>
+        <div id="editor-list"></div>
+        <div class="add-row">
+          <button class="btn" id="add-day" type="button">Add day</button>
+        </div>
+        <div class="apply-row">
+          <label for="apply-date">Apply new sequence from
+            <input id="apply-date" type="date">
+          </label>
+          <button class="btn btn-primary" id="apply-btn" type="button">Apply</button>
+        </div>
+        <p class="editor-note" id="editor-note">Days before that date are cleared, and that date becomes step 1. Skips and vacations on or after that date stay.</p>
+      </section>
+
+      <section class="panel" id="tools">
+        <h2>Shift days</h2>
+        <p class="help">Skip turns each training day into Rest and moves that session onto the next Rest. Vacation pauses the cycle until you are back.</p>
+        <div class="next-row">
+          <label for="next-n">From today, for
+            <input id="next-n" type="number" min="1" max="60" value="1">
+            <span id="day-word">day</span>
+          </label>
+          <button class="btn" id="skip-next" type="button">Skip</button>
+          <button class="btn" id="vacation-next" type="button">Vacation</button>
+        </div>
+        <div class="add-row">
+          <button class="btn" id="range-mode" type="button" aria-pressed="false">Select a range</button>
+        </div>
+        <p id="range-status"></p>
+        <div class="range-actions" id="range-actions" hidden>
+          <button class="btn" id="range-skip" type="button">Skip these days</button>
+          <button class="btn" id="range-vacation" type="button">Vacation</button>
+          <button class="btn" id="range-clear" type="button">Clear overrides</button>
+          <button class="btn" id="range-cancel" type="button">Cancel</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Key</h2>
+        <ul class="legend">
+          <li><i class="lg-train"></i>Training</li>
+          <li><i class="lg-rest"></i>Rest</li>
+          <li><i class="lg-vac"></i>Vacation</li>
+          <li><i class="lg-today"></i>Today</li>
+          <li><i class="lg-extra"></i>Extra day</li>
+        </ul>
+        <p class="saved-note" style="margin-top:12px">The plan stays in this browser. Save settings downloads a JSON file you can keep beside this page. Load settings reads that file back. Reset starts the default split on today, keeps the previous week visible, and leaves the file where you put it. A loaded file still shows its own earlier days. The grid starts on Monday.</p>
+        <div class="add-row">
+          <button class="btn" id="save-settings" type="button">Save settings</button>
+          <button class="btn" id="load-settings" type="button">Load settings</button>
+          <input id="settings-file" type="file" accept="application/json,.json" hidden>
+        </div>
+        <button class="text-btn" id="reset-btn" type="button">Reset saved plan</button>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<div id="popover" hidden role="dialog" aria-modal="false"></div>
+<div id="toast" hidden role="status"></div>
+
+<script id="app">
+"use strict";
+
+const STORAGE_KEY = "flexible-training-calendar-v1";
+const PLAN_START = "2026-11-21";
+const SETTINGS_FILENAME = "training-calendar-settings.json";
+const MIN_MONTHS = 3;
+const MAX_MONTHS = 36;
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const WEEKDAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const TRAINING_COLORS = [
+  { bg: "#0f6e62", fg: "#f3fffc" },
+  { bg: "#1e4f86", fg: "#f4f8ff" },
+  { bg: "#a33b24", fg: "#fff7f4" },
+  { bg: "#3e6828", fg: "#f6fff2" },
+  { bg: "#634580", fg: "#fbf7ff" },
+  { bg: "#8a5a12", fg: "#fff8ee" },
+];
+
+let state = null;
+let draft = [];
+let view = { y: 2026, m: 0 };
+let resolved = { days: new Map(), pending: 0 };
+let popoverDate = null;
+let rangeMode = false;
+let rangeStart = null;
+let rangeEnd = null;
+let toastTimer = 0;
+let editorFocusIndex = null;
+
+function uid() {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+function defaultSequence() {
+  return [
+    { id: "gym-1", label: "Gym Day 1", kind: "training" },
+    { id: "gym-2", label: "Gym Day 2", kind: "training" },
+    { id: "cardio", label: "Cardio", kind: "training" },
+    { id: "gym-3", label: "Gym Day 3", kind: "training" },
+    { id: "gym-4", label: "Gym Day 4", kind: "training" },
+    { id: "rest-1", label: "Rest", kind: "rest" },
+    { id: "rest-2", label: "Rest", kind: "rest" },
+  ];
+}
+
+function defaultState() {
+  return {
+    sequence: defaultSequence(),
+    anchorDate: todayISO(),
+    overrides: {},
+    history: {},
+    notes: {},
+    customWorkouts: {},
+    // Marks this save as current. It is not the day the plan begins.
+    // Missing this flag still means an old save, which load moves to 21 Nov once.
+    fixedStart: PLAN_START,
+    monthCount: MIN_MONTHS,
+  };
+}
+
+function clampMonthCount(value) {
+  const count = parseInt(value, 10);
+  if (!Number.isFinite(count)) return MIN_MONTHS;
+  return Math.min(MAX_MONTHS, Math.max(MIN_MONTHS, count));
+}
+
+function isISO(value) {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function toISO(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return y + "-" + m + "-" + d;
+}
+
+function todayISO() {
+  return toISO(new Date());
+}
+
+function addDaysISO(iso, n) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return toISO(new Date(y, m - 1, d + n));
+}
+
+function lookbackISO(iso) {
+  return addDaysISO(iso, -7);
+}
+
+function monthViewFor(iso) {
+  const [y, m] = iso.split("-").map(Number);
+  return { y: y, m: m - 1 };
+}
+
+function viewAroundToday() {
+  return monthViewFor(lookbackISO(todayISO()));
+}
+
+function earliestRecordedISO(model) {
+  let earliest = model.anchorDate;
+  Object.keys(model.history || {}).forEach((key) => {
+    if (isISO(key) && key < earliest) earliest = key;
+  });
+  return earliest;
+}
+
+function weekdayOf(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).getDay();
+}
+
+function formatLong(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return WEEKDAYS[weekdayOf(iso)] + " " + d + " " + MONTHS[m - 1] + " " + y;
+}
+
+function formatShort(iso) {
+  const [, m, d] = iso.split("-").map(Number);
+  return d + " " + MONTHS_SHORT[m - 1];
+}
+
+function cloneSeq(seq) {
+  return seq.map((item) => ({ id: item.id, label: item.label, kind: item.kind }));
+}
+
+function cleanNote(value) {
+  if (typeof value !== "string") return "";
+  return value.replace(/\r\n/g, "\n").trim().slice(0, 400);
+}
+
+function cleanCustom(value) {
+  if (typeof value !== "string") return "";
+  return value.replace(/\s+/g, " ").trim().slice(0, 48);
+}
+
+function readStringMap(raw, clean) {
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  Object.entries(raw).forEach(([key, value]) => {
+    if (!isISO(key)) return;
+    const text = clean(value);
+    if (text) out[key] = text;
+  });
+  return out;
+}
+
+function customName(model, iso) {
+  return cleanCustom(model && model.customWorkouts && model.customWorkouts[iso]);
+}
+
+function dayNote(model, iso) {
+  return cleanNote(model && model.notes && model.notes[iso]);
+}
+
+function hasRest(seq) {
+  return seq.some((item) => item.kind === "rest");
+}
+
+function sequenceStats(seq) {
+  const rests = seq.filter((item) => item.kind === "rest").length;
+  return { total: seq.length, rests, training: seq.length - rests };
+}
+
+function toneForItem(seq, itemId, label) {
+  const trainings = seq.filter((item) => item.kind === "training");
+  let index = trainings.findIndex((item) => item.id === itemId);
+  if (index < 0 && label) index = trainings.findIndex((item) => item.label === label);
+  if (index < 0) index = 0;
+  return TRAINING_COLORS[index % TRAINING_COLORS.length];
+}
+
+/*
+ * How a day gets its label
+ * ------------------------
+ * Walk every calendar day from the plan's anchor. The sequence pointer
+ * starts at step 0 on the anchor date and advances one step per day,
+ * wrapping after the last step.
+ *
+ * Vacation:
+ *   The day is labeled Vacation. The pointer does not move, and a
+ *   postponed session is not placed here. The schedule continues on
+ *   the next non-vacation day from exactly the same step.
+ *
+ * Skip:
+ *   Skipping a training day labels that calendar day Rest and postpones
+ *   the training onto the next sequence slot whose kind is rest — the
+ *   first future Rest. Sessions between here and that Rest stay in
+ *   order. The postponed training fills that Rest, so one Rest was added
+ *   (the skip) and one Rest was removed (it became the training). The
+ *   number of rest days therefore stays equal to the number of Rest
+ *   steps in the sequence.
+ *
+ *   Several skips fill later Rest slots in skip order: the first skipped
+ *   session takes the first Rest. If this cycle has no Rest left, the
+ *   session takes the first Rest of a later cycle.
+ *
+ *   Skipping a day that is already Rest does nothing.
+ *   Skipping the day a postponed training landed on sends that same
+ *   training onward to the next Rest.
+ *
+ *   If the sequence has no Rest step, a skip cannot be rebalanced and
+ *   is ignored.
+ */
+function resolveSchedule(model, endISO) {
+  const sequence = model.sequence || [];
+  const days = new Map();
+  const n = sequence.length;
+  if (!n || !isISO(model.anchorDate) || !isISO(endISO)) {
+    return { days, pending: 0 };
+  }
+
+  const cycleHasRest = hasRest(sequence);
+  const restName = "Rest";
+  const postponed = [];
+  let index = 0;
+  let cursor = model.anchorDate;
+  const horizon = addDaysISO(endISO, 400);
+
+  while (cursor <= horizon) {
+    const override = model.overrides ? model.overrides[cursor] : undefined;
+
+    if (override === "vacation") {
+      days.set(cursor, {
+        date: cursor,
+        label: "Vacation",
+        kind: "vacation",
+        source: "vacation",
+        resumesWith: sequence[index % n].label,
+        resumeCycleIndex: index % n,
+        cycleNumber: Math.floor(index / n),
+        cycleIndex: null,
+      });
+    } else {
+      const slot = index;
+      index += 1;
+      const planned = sequence[slot % n];
+      const cycleNumber = Math.floor(slot / n);
+      const cycleIndex = slot % n;
+
+      let visible = planned;
+      let source = "planned";
+      let originDate = null;
+
+      // A Rest slot is the landing pad for the oldest postponed training.
+      if (planned.kind === "rest" && postponed.length) {
+        const moved = postponed.shift();
+        visible = { id: moved.id, label: moved.label, kind: moved.kind };
+        source = "displaced";
+        originDate = moved.fromDate;
+      }
+
+      const skippingTraining = override === "skipped" && visible.kind !== "rest" && cycleHasRest;
+
+      if (skippingTraining) {
+        // Keep the original skip date so a second skip (on the landing
+        // day) still moves the same session, rather than inventing one.
+        postponed.push({
+          id: visible.id,
+          label: visible.label,
+          kind: visible.kind,
+          fromDate: originDate || cursor,
+        });
+        days.set(cursor, {
+          date: cursor,
+          label: restName,
+          kind: "rest",
+          source: "skipped",
+          skippedLabel: visible.label,
+          itemId: null,
+          movedTo: null,
+          spilled: false,
+          cycleNumber,
+          cycleIndex,
+        });
+      } else {
+        if (source === "displaced" && originDate) {
+          const origin = days.get(originDate);
+          if (origin) {
+            origin.movedTo = cursor;
+            origin.spilled = origin.cycleNumber !== cycleNumber;
+          }
+        }
+        days.set(cursor, {
+          date: cursor,
+          label: visible.label,
+          kind: visible.kind,
+          source,
+          itemId: visible.id,
+          fromDate: source === "displaced" ? originDate : null,
+          cycleNumber,
+          cycleIndex,
+          skipIgnored: override === "skipped",
+        });
+      }
+    }
+
+    const finished = cursor >= endISO && postponed.length === 0;
+    cursor = addDaysISO(cursor, 1);
+    if (finished) break;
+  }
+
+  return { days, pending: postponed.length };
+}
+
+function normalizeSequence(seq) {
+  if (!Array.isArray(seq) || !seq.length) throw new Error("Add at least one day.");
+  return seq.map((item) => {
+    const label = String(item.label || "").trim();
+    if (!label) throw new Error("Every day needs a name.");
+    return {
+      id: String(item.id || uid()),
+      label: label.slice(0, 48),
+      kind: item.kind === "rest" ? "rest" : "training",
+    };
+  });
+}
+
+function applySequenceTo(model, dateISO, nextSequence) {
+  const clean = normalizeSequence(nextSequence);
+  if (!isISO(dateISO)) throw new Error("Choose a date.");
+
+  const overrides = Object.assign({}, model.overrides || {});
+  Object.keys(overrides).forEach((key) => {
+    if (key < dateISO) delete overrides[key];
+  });
+
+  return {
+    sequence: clean,
+    anchorDate: dateISO,
+    overrides,
+    history: {},
+    notes: readStringMap(model.notes, cleanNote),
+    customWorkouts: readStringMap(model.customWorkouts, cleanCustom),
+    fixedStart: model.fixedStart || PLAN_START,
+    monthCount: clampMonthCount(model.monthCount),
+  };
+}
+
+function assertEqual(actual, expected, message) {
+  const a = JSON.stringify(actual);
+  const b = JSON.stringify(expected);
+  if (a !== b) throw new Error(message + "\n  actual:   " + a + "\n  expected: " + b);
+}
+
+function labels(sequence, anchor, overrides, count) {
+  const end = addDaysISO(anchor, count - 1);
+  const result = resolveSchedule({ sequence, anchorDate: anchor, overrides: overrides || {} }, end);
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const day = result.days.get(addDaysISO(anchor, i));
+    if (!day) throw new Error("Missing day " + i);
+    out.push(day.label);
+  }
+  return { labels: out, result };
+}
+
+function countKinds(sequence, anchor, overrides, count) {
+  const packed = labels(sequence, anchor, overrides, count);
+  let training = 0;
+  let rest = 0;
+  let vacation = 0;
+  for (let i = 0; i < count; i++) {
+    const day = packed.result.days.get(addDaysISO(anchor, i));
+    if (day.kind === "vacation") vacation += 1;
+    else if (day.kind === "rest") rest += 1;
+    else training += 1;
+  }
+  return { training, rest, vacation, pending: packed.result.pending, labels: packed.labels, result: packed.result };
+}
+
+function testDateMath() {
+  assertEqual(addDaysISO("2026-11-30", 1), "2026-12-01", "month rollover");
+  assertEqual(addDaysISO("2026-02-28", 1), "2026-03-01", "non-leap February");
+  assertEqual(addDaysISO("2028-02-28", 1), "2028-02-29", "leap day");
+  assertEqual(addDaysISO("2028-02-29", 1), "2028-03-01", "day after leap day");
+}
+
+function testPlainCycle() {
+  const seq = defaultSequence();
+  const got = labels(seq, "2026-11-17", {}, 14).labels;
+  const names = seq.map((item) => item.label);
+  assertEqual(got, names.concat(names), "sequence repeats every 7 days");
+}
+
+function testSpecSkipCardio() {
+  // Next planned days: Cardio, Gym Day 3, Gym Day 4, Rest, Rest.
+  // Skipping Cardio makes that day Rest and turns the first later Rest into Cardio.
+  const anchor = "2026-11-17";
+  const cardio = addDaysISO(anchor, 2);
+  const got = labels(defaultSequence(), anchor, { [cardio]: "skipped" }, 7);
+  assertEqual(got.labels, [
+    "Gym Day 1",
+    "Gym Day 2",
+    "Rest",
+    "Gym Day 3",
+    "Gym Day 4",
+    "Cardio",
+    "Rest",
+  ], "spec skip example");
+  const counts = countKinds(defaultSequence(), anchor, { [cardio]: "skipped" }, 7);
+  assertEqual([counts.training, counts.rest], [5, 2], "skip keeps 5 training and 2 rest");
+  const skipped = got.result.days.get(cardio);
+  assertEqual(skipped.movedTo, addDaysISO(anchor, 5), "cardio lands on the first rest");
+  assertEqual(skipped.spilled, false, "landing stays in this cycle");
+}
+
+function testSkipTwoTrainings() {
+  const anchor = "2026-11-17";
+  const overrides = {
+    [anchor]: "skipped",
+    [addDaysISO(anchor, 1)]: "skipped",
+  };
+  const got = labels(defaultSequence(), anchor, overrides, 7).labels;
+  assertEqual(got, [
+    "Rest",
+    "Rest",
+    "Cardio",
+    "Gym Day 3",
+    "Gym Day 4",
+    "Gym Day 1",
+    "Gym Day 2",
+  ], "two skips fill the two rests in order");
+}
+
+function testSkipTheLandingDay() {
+  const anchor = "2026-11-17";
+  const overrides = {
+    [addDaysISO(anchor, 2)]: "skipped",
+    [addDaysISO(anchor, 5)]: "skipped",
+  };
+  const got = labels(defaultSequence(), anchor, overrides, 7);
+  assertEqual(got.labels, [
+    "Gym Day 1",
+    "Gym Day 2",
+    "Rest",
+    "Gym Day 3",
+    "Gym Day 4",
+    "Rest",
+    "Cardio",
+  ], "skipping the landing day pushes Cardio to the next rest");
+  assertEqual(got.result.days.get(addDaysISO(anchor, 2)).movedTo, addDaysISO(anchor, 6), "original skip points at the final landing");
+}
+
+function testVacationFreezesPointer() {
+  const anchor = "2026-11-17";
+  const overrides = {
+    [addDaysISO(anchor, 1)]: "vacation",
+    [addDaysISO(anchor, 2)]: "vacation",
+    [addDaysISO(anchor, 3)]: "vacation",
+  };
+  const got = labels(defaultSequence(), anchor, overrides, 6).labels;
+  assertEqual(got, [
+    "Gym Day 1",
+    "Vacation",
+    "Vacation",
+    "Vacation",
+    "Gym Day 2",
+    "Cardio",
+  ], "vacation does not advance the sequence");
+}
+
+function testVacationHoldsPostponedSession() {
+  const anchor = "2026-11-17";
+  const overrides = {
+    [anchor]: "skipped",
+    [addDaysISO(anchor, 1)]: "vacation",
+  };
+  const got = labels(defaultSequence(), anchor, overrides, 8).labels;
+  assertEqual(got, [
+    "Rest",
+    "Vacation",
+    "Gym Day 2",
+    "Cardio",
+    "Gym Day 3",
+    "Gym Day 4",
+    "Gym Day 1",
+    "Rest",
+  ], "a postponed session waits through vacation");
+}
+
+function testFirstFutureRest() {
+  const seq = [
+    { id: "g1", label: "Gym Day 1", kind: "training" },
+    { id: "r1", label: "Rest", kind: "rest" },
+    { id: "g2", label: "Gym Day 2", kind: "training" },
+    { id: "r2", label: "Rest", kind: "rest" },
+  ];
+  const got = labels(seq, "2026-11-17", { "2026-11-17": "skipped" }, 4).labels;
+  assertEqual(got, ["Rest", "Gym Day 1", "Gym Day 2", "Rest"], "first future rest, not the last one");
+}
+
+function testSkippingARestChangesNothing() {
+  const seq = defaultSequence();
+  const anchor = "2026-11-17";
+  const restDay = addDaysISO(anchor, 5);
+  const plain = labels(seq, anchor, {}, 7).labels;
+  const skipped = labels(seq, anchor, { [restDay]: "skipped" }, 7).labels;
+  assertEqual(skipped, plain, "skipping a planned rest does not move sessions");
+}
+
+function testNoRestCannotSkip() {
+  const seq = [
+    { id: "g1", label: "Gym Day 1", kind: "training" },
+    { id: "g2", label: "Gym Day 2", kind: "training" },
+  ];
+  const got = labels(seq, "2026-11-17", { "2026-11-17": "skipped" }, 2);
+  assertEqual(got.labels, ["Gym Day 1", "Gym Day 2"], "skip is ignored when the cycle has no rest");
+  assertEqual(got.result.pending, 0, "nothing is left postponed");
+}
+
+function testRestCountOverSixCycles() {
+  const anchor = "2026-11-17";
+  const overrides = {
+    [anchor]: "skipped",
+    [addDaysISO(anchor, 1)]: "skipped",
+    [addDaysISO(anchor, 2)]: "skipped",
+  };
+  const counts = countKinds(defaultSequence(), anchor, overrides, 42);
+  assertEqual(counts.pending, 0, "postponed sessions land inside the window");
+  assertEqual([counts.training, counts.rest, counts.vacation], [30, 12, 0], "six cycles still total 30 training and 12 rest");
+}
+
+function testNextCycleAfterSkip() {
+  const got = labels(defaultSequence(), "2026-11-17", { "2026-11-17": "skipped" }, 9).labels;
+  assertEqual(got.slice(7), ["Gym Day 1", "Gym Day 2"], "the following cycle starts at Gym Day 1");
+}
+
+function testCustomDayStaysOnOneDate() {
+  const anchor = "2026-11-24";
+  const rest = addDaysISO(anchor, 5);
+  const plain = labels(defaultSequence(), anchor, {}, 7).labels;
+  const model = {
+    sequence: defaultSequence(),
+    anchorDate: anchor,
+    overrides: {},
+    customWorkouts: { [rest]: "  Hill run  " },
+    notes: { [rest]: " easy pace ", [anchor]: "felt strong" },
+  };
+  const end = addDaysISO(anchor, 6);
+  const resolvedDays = resolveSchedule(model, end);
+  const got = [];
+  for (let i = 0; i < 7; i++) got.push(resolvedDays.days.get(addDaysISO(anchor, i)).label);
+  assertEqual(got, plain, "a custom workout does not move the split");
+  assertEqual(plain[5], "Rest", "the chosen day is still a rest in the split");
+  assertEqual(customName(model, rest), "Hill run", "the custom name belongs to that date");
+  assertEqual(customName(model, anchor), "", "the next day does not inherit the custom name");
+  assertEqual(dayNote(model, rest), "easy pace", "the note belongs to that date");
+  assertEqual(dayNote(model, addDaysISO(anchor, 1)), "", "a note does not spread to the next day");
+
+  const loaded = stateFromStored({
+    sequence: defaultSequence(),
+    anchorDate: anchor,
+    notes: { "bad": "nope", [anchor]: "  " + "x".repeat(500) },
+    customWorkouts: { [rest]: "  Swim  " },
+  }, false);
+  assertEqual(loaded.notes[anchor].length, 400, "a note is limited to 400 characters");
+  assertEqual(loaded.notes.bad, undefined, "a note needs a real date");
+  assertEqual(loaded.customWorkouts[rest], "Swim", "a loaded custom workout keeps its date");
+}
+
+function testApplyClearsDaysBefore() {
+  const model = {
+    sequence: defaultSequence(),
+    anchorDate: "2026-11-24",
+    overrides: { "2026-11-24": "skipped", "2026-11-26": "vacation" },
+    history: { "2026-11-16": { label: "Rest", kind: "rest", source: "planned" } },
+    notes: { "2026-11-24": "keep me" },
+    customWorkouts: { "2026-11-24": "Hill run" },
+    fixedStart: PLAN_START,
+    monthCount: 4,
+  };
+  const before = JSON.stringify(model);
+  const nextSequence = defaultSequence();
+  nextSequence[0] = { id: "push", label: "Push", kind: "training" };
+  const next = applySequenceTo(model, "2026-11-25", nextSequence);
+  assertEqual(JSON.stringify(model), before, "apply does not mutate the previous model");
+  assertEqual(next.history, {}, "records before the new schedule are cleared");
+  assertEqual(next.overrides["2026-11-24"], undefined, "a skip before the new start is cleared");
+  assertEqual(next.overrides["2026-11-26"], "vacation", "a vacation on or after the new start stays");
+  assertEqual(next.anchorDate, "2026-11-25", "the new schedule starts on the chosen day");
+  assertEqual(next.monthCount, 4, "the visible month count stays");
+  assertEqual(next.notes["2026-11-24"], "keep me", "a note stays on its date when the split changes");
+  assertEqual(next.customWorkouts["2026-11-24"], "Hill run", "a custom workout stays on its date");
+  const live = labels(next.sequence, next.anchorDate, next.overrides, 3).labels;
+  assertEqual(live, ["Push", "Vacation", "Gym Day 2"], "step 1 is the new split, then the kept vacation");
+}
+
+function runSelfTests() {
+  const tests = [
+    testDateMath,
+    testPlainCycle,
+    testSpecSkipCardio,
+    testSkipTwoTrainings,
+    testSkipTheLandingDay,
+    testVacationFreezesPointer,
+    testVacationHoldsPostponedSession,
+    testFirstFutureRest,
+    testSkippingARestChangesNothing,
+    testNoRestCannotSkip,
+    testRestCountOverSixCycles,
+    testNextCycleAfterSkip,
+    testCustomDayStaysOnOneDate,
+    testApplyClearsDaysBefore,
+    testSettingsFile,
+    testNewPlanStartsToday,
+  ];
+  const failed = [];
+  tests.forEach((test) => {
+    try {
+      test();
+    } catch (err) {
+      failed.push(test.name + ": " + err.message);
+    }
+  });
+  return { passed: tests.length - failed.length, failed };
+}
+
+function stateFromStored(data, migrate) {
+  const sequence = sanitizeLoadedSequence(data && data.sequence);
+  if (!sequence) return null;
+  let anchorDate = isISO(data.anchorDate) ? data.anchorDate : PLAN_START;
+  const overrides = {};
+  Object.entries(data.overrides || {}).forEach(([key, value]) => {
+    if (isISO(key) && (value === "skipped" || value === "vacation")) overrides[key] = value;
+  });
+  let notes = readStringMap(data.notes, cleanNote);
+  let customWorkouts = readStringMap(data.customWorkouts, cleanCustom);
+  const history = {};
+  Object.entries(data.history || {}).forEach(([key, value]) => {
+    if (!isISO(key) || !value || typeof value.label !== "string") return;
+    if (key >= anchorDate) return;
+    const kind = value.kind === "rest" || value.kind === "vacation" ? value.kind : "training";
+    history[key] = {
+      label: value.label,
+      kind,
+      source: typeof value.source === "string" ? value.source : "planned",
+      skippedLabel: value.skippedLabel || null,
+      itemId: value.itemId || null,
+      fromDate: isISO(value.fromDate) ? value.fromDate : null,
+      movedTo: isISO(value.movedTo) ? value.movedTo : null,
+      spilled: Boolean(value.spilled),
+    };
+  });
+  // Plans saved before the start date was fixed began on the day the file
+  // was first opened. Move those to 21 Nov and drop the old alignment.
+  // A file the user loads on purpose is not migrated, so its start date stays.
+  if (migrate && data.fixedStart !== PLAN_START) {
+    anchorDate = PLAN_START;
+    Object.keys(overrides).forEach((key) => delete overrides[key]);
+    Object.keys(history).forEach((key) => delete history[key]);
+    notes = {};
+    customWorkouts = {};
+  }
+  return {
+    sequence,
+    anchorDate,
+    overrides,
+    history,
+    notes,
+    customWorkouts,
+    fixedStart: PLAN_START,
+    monthCount: clampMonthCount(data.monthCount),
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultState();
+    return stateFromStored(JSON.parse(raw), true) || defaultState();
+  } catch (err) {
+    return defaultState();
+  }
+}
+
+function exportSettings() {
+  return {
+    version: 1,
+    savedAt: new Date().toISOString(),
+    sequence: cloneSeq(state.sequence),
+    anchorDate: state.anchorDate,
+    overrides: Object.assign({}, state.overrides),
+    history: JSON.parse(JSON.stringify(state.history || {})),
+    notes: readStringMap(state.notes, cleanNote),
+    customWorkouts: readStringMap(state.customWorkouts, cleanCustom),
+    fixedStart: PLAN_START,
+    monthCount: clampMonthCount(state.monthCount),
+  };
+}
+
+function settingsFromData(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("That file is not a settings file.");
+  }
+  const next = stateFromStored(data, false);
+  if (!next) throw new Error("The file has no sequence.");
+  return next;
+}
+
+function testSettingsFile() {
+  const file = {
+    version: 1,
+    sequence: defaultSequence(),
+    anchorDate: "2026-12-01",
+    overrides: { "2026-12-03": "vacation" },
+    history: { "2026-11-30": { label: "Rest", kind: "rest", source: "planned" } },
+    notes: { "2026-12-02": "sore" },
+    customWorkouts: { "2026-12-04": "Swim" },
+    monthCount: 6,
+  };
+  const loaded = settingsFromData(JSON.parse(JSON.stringify(file)));
+  assertEqual(loaded.anchorDate, "2026-12-01", "loaded file keeps its start date");
+  assertEqual(loaded.overrides["2026-12-03"], "vacation", "loaded file keeps overrides");
+  assertEqual(loaded.history["2026-11-30"].label, "Rest", "loaded file keeps history");
+  assertEqual(loaded.monthCount, 6, "loaded file keeps how many months are shown");
+  assertEqual(loaded.notes["2026-12-02"], "sore", "loaded file keeps a note");
+  assertEqual(loaded.customWorkouts["2026-12-04"], "Swim", "loaded file keeps a custom workout");
+  const bare = settingsFromData({ sequence: defaultSequence(), anchorDate: "2026-12-01" });
+  assertEqual(bare.notes, {}, "an older file loads with no notes");
+  assertEqual(bare.customWorkouts, {}, "an older file loads with no custom workouts");
+  assertEqual(loaded.fixedStart, PLAN_START, "loaded file will not be moved on the next reload");
+  let failed = false;
+  try {
+    settingsFromData({ sequence: [] });
+    failed = true;
+  } catch (err) {
+    assertEqual(err.message, "The file has no sequence.", "empty settings file is refused");
+  }
+  if (failed) throw new Error("empty settings file was accepted");
+}
+
+function testNewPlanStartsToday() {
+  const fresh = defaultState();
+  assertEqual(fresh.anchorDate, todayISO(), "a new plan starts today");
+  assertEqual(fresh.fixedStart, PLAN_START, "a new plan is not treated as an old save");
+  assertEqual(Object.keys(fresh.overrides).length, 0, "a new plan has no overrides");
+  assertEqual(Object.keys(fresh.history).length, 0, "a new plan has no history");
+  assertEqual(
+    fresh.sequence.map((item) => item.label).join(","),
+    "Gym Day 1,Gym Day 2,Cardio,Gym Day 3,Gym Day 4,Rest,Rest",
+    "the default split stays bundled"
+  );
+
+  const kept = stateFromStored({
+    sequence: defaultSequence(),
+    anchorDate: "2026-11-21",
+    fixedStart: PLAN_START,
+    overrides: { "2026-11-23": "vacation" },
+    history: { "2026-11-16": { label: "Rest", kind: "rest", source: "planned" } },
+  }, true);
+  assertEqual(kept.anchorDate, "2026-11-21", "reloading keeps an existing start date");
+  assertEqual(kept.overrides["2026-11-23"], "vacation", "reloading keeps overrides");
+  assertEqual(kept.history["2026-11-16"].label, "Rest", "reloading keeps history older than the start");
+
+  assertEqual(lookbackISO("2027-01-08"), "2027-01-01", "8 January looks back to 1 January");
+  assertEqual(lookbackISO("2027-01-03"), "2026-12-27", "3 January looks back to 27 December");
+  const early = monthViewFor(lookbackISO("2027-01-03"));
+  assertEqual(early.y, 2026, "early January opens the previous year");
+  assertEqual(early.m, 11, "early January opens December");
+  const mid = monthViewFor(lookbackISO("2027-01-08"));
+  assertEqual(mid.y, 2027, "8 January stays in 2027");
+  assertEqual(mid.m, 0, "8 January opens January");
+  assertEqual(
+    earliestRecordedISO({
+      anchorDate: "2026-11-21",
+      history: { "2026-10-02": { label: "Rest" }, "2026-11-01": { label: "Gym Day 1" } },
+    }),
+    "2026-10-02",
+    "a saved file is shown from its earliest history"
+  );
+}
+
+function downloadSettings() {
+  const blob = new Blob([JSON.stringify(exportSettings(), null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = SETTINGS_FILENAME;
+  document.body.append(link);
+  link.click();
+  setTimeout(() => {
+    link.remove();
+    URL.revokeObjectURL(url);
+  }, 1500);
+  toast("Downloaded " + SETTINGS_FILENAME + ". Keep it beside this page, then use Load settings to bring it back.");
+}
+
+function applyLoadedSettings(data) {
+  state = settingsFromData(data);
+  draft = cloneSeq(state.sequence);
+  save();
+  view = monthViewFor(earliestRecordedISO(state));
+  document.getElementById("apply-date").value = state.anchorDate;
+  exitRangeMode();
+  closePopover();
+  renderEditorList();
+  refresh();
+  toast("Settings loaded. The plan starts " + formatLong(state.anchorDate) + ".");
+}
+
+function readSettingsFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      applyLoadedSettings(JSON.parse(String(reader.result || "")));
+    } catch (err) {
+      const message = err instanceof SyntaxError
+        ? "That file is not valid JSON."
+        : (err && err.message ? err.message : "Could not read that file.");
+      toast(message);
+    }
+  };
+  reader.onerror = () => toast("Could not read that file.");
+  reader.readAsText(file);
+}
+
+function sanitizeLoadedSequence(seq) {
+  if (!Array.isArray(seq)) return null;
+  const clean = [];
+  seq.forEach((item) => {
+    if (!item) return;
+    const label = String(item.label || "").trim();
+    if (!label) return;
+    clean.push({
+      id: String(item.id || uid()),
+      label: label.slice(0, 48),
+      kind: item.kind === "rest" ? "rest" : "training",
+    });
+  });
+  return clean.length ? clean : null;
+}
+
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (err) {
+    /* Private mode or a blocked store. The plan still works until reload. */
+  }
+}
+
+function toast(message) {
+  const node = document.getElementById("toast");
+  node.hidden = false;
+  node.textContent = message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    node.hidden = true;
+  }, 3600);
+}
+
+function visibleMonths() {
+  const months = [];
+  const count = clampMonthCount(state && state.monthCount);
+  for (let i = 0; i < count; i++) {
+    const date = new Date(view.y, view.m + i, 1);
+    months.push({ y: date.getFullYear(), m: date.getMonth() });
+  }
+  return months;
+}
+
+function monthCells(y, m) {
+  const offset = (new Date(y, m, 1).getDay() + 6) % 7;
+  const start = new Date(y, m, 1 - offset);
+  const cells = [];
+  for (let i = 0; i < 42; i++) {
+    cells.push(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
+  }
+  while (cells.length > 28 && cells.at(-7).getMonth() !== m) cells.splice(-7, 7);
+  return cells;
+}
+
+function neededEnd() {
+  const months = visibleMonths();
+  const lastMonth = months[months.length - 1];
+  const cells = monthCells(lastMonth.y, lastMonth.m);
+  let end = toISO(cells[cells.length - 1]);
+  const today = todayISO();
+  if (today > end) end = today;
+  if (state.anchorDate > end) end = state.anchorDate;
+  // Reach past the visible grid so today's cycle, and the Rest a skip
+  // lands on, are both known even when that day is just off-screen.
+  return addDaysISO(end, Math.max(90, (state.sequence.length || 1) * 2));
+}
+
+function recompute() {
+  resolved = resolveSchedule(state, neededEnd());
+}
+
+function infoFor(iso) {
+  if (iso < state.anchorDate) return state.history[iso] || null;
+  return resolved.days.get(iso) || null;
+}
+
+function el(tag, attrs, children) {
+  const node = document.createElement(tag);
+  Object.entries(attrs || {}).forEach(([key, value]) => {
+    if (value == null || value === false) return;
+    if (key === "class") node.className = value;
+    else node.setAttribute(key, value);
+  });
+  [].concat(children || []).forEach((child) => {
+    if (child == null || child === false) return;
+    node.append(child.nodeType ? child : document.createTextNode(String(child)));
+  });
+  return node;
+}
+
+function isDirty() {
+  const saved = state.sequence.map((item) => item.label + "\n" + item.kind).join("\n---\n");
+  const edited = draft.map((item) => item.label.trim() + "\n" + item.kind).join("\n---\n");
+  return saved !== edited;
+}
+
+function explain(day, iso) {
+  if (!day) {
+    return "Nothing was recorded. Apply the sequence from this day to start here. Days before the new start are cleared.";
+  }
+  if (iso < state.anchorDate) {
+    return "Saved from an earlier plan. Applying a new sequence clears this day and every day before the new start.";
+  }
+  if (day.kind === "vacation") {
+    return "Vacation. The sequence stays put and resumes with " + day.resumesWith + ".";
+  }
+  if (day.source === "skipped") {
+    const dest = day.movedTo
+      ? " " + day.skippedLabel + " moves to " + formatLong(day.movedTo) + "."
+      : " " + day.skippedLabel + " moves to a later Rest day.";
+    const spill = day.spilled ? " That Rest is in a later cycle, so this cycle carries the extra rest until then." : "";
+    return "Skipped " + day.skippedLabel + ". This day is Rest." + dest + spill;
+  }
+  if (day.source === "displaced") {
+    return day.label + " was moved here from " + formatLong(day.fromDate) + ", filling a Rest day.";
+  }
+  if (day.skipIgnored && day.kind === "training") {
+    return "This cycle has no Rest day, so a skip cannot move the session.";
+  }
+  if (day.kind === "rest") {
+    if (day.skipIgnored) return "Already a rest day, so the skip did not move anything.";
+    return "Planned rest day.";
+  }
+  return "Planned training. Skip it and the session moves onto the next Rest day.";
+}
+
+function subtitleFor(day, iso) {
+  if (!day) return "";
+  if (day.source === "skipped") {
+    if (day.movedTo) return day.skippedLabel + " → " + formatShort(day.movedTo);
+    return "skipped " + day.skippedLabel;
+  }
+  if (day.source === "displaced" && day.fromDate) return "from " + formatShort(day.fromDate);
+  if (day.kind === "vacation" && iso >= state.anchorDate && day.resumesWith) {
+    const next = addDaysISO(iso, 1);
+    const following = next < state.anchorDate ? state.history[next] : resolved.days.get(next);
+    if (!following || following.kind !== "vacation") return "then " + day.resumesWith;
+  }
+  return "";
+}
+
+function dayTitle(day, iso) {
+  const custom = customName(state, iso);
+  const note = dayNote(state, iso);
+  const parts = [formatLong(iso)];
+  if (custom) parts.push(custom + " for this day only.");
+  parts.push(day ? explain(day, iso) : "No plan yet.");
+  if (note) parts.push("Note: " + note);
+  return parts.join(" ");
+}
+
+function displaySubtitle(day, iso) {
+  const custom = customName(state, iso);
+  const planned = subtitleFor(day, iso);
+  if (!custom) return planned;
+  if (!day) return "extra";
+  if (planned) return "extra · " + planned;
+  return "extra · " + day.label;
+}
+
+function renderHeader() {
+  const today = todayISO();
+  const day = infoFor(today);
+  const card = document.getElementById("today-card");
+  card.replaceChildren();
+  const kicker = el("p", { class: "today-kicker" }, "Today · " + formatLong(today));
+  let session = "No plan yet";
+  let nextLine = "The current plan starts " + formatLong(state.anchorDate) + ".";
+  let meta = "";
+  let tone = "#c4492c";
+
+  const customToday = customName(state, today);
+  const noteToday = dayNote(state, today);
+
+  if (day && day.kind === "vacation") {
+    session = "Vacation";
+    nextLine = "Paused. Next session is " + day.resumesWith + ".";
+    meta = "The sequence does not advance today.";
+  } else if (day) {
+    session = day.label;
+    if (day.kind === "training") {
+      const color = toneForItem(state.sequence, day.itemId, day.label);
+      tone = color.bg;
+    } else if (day.source === "skipped") {
+      tone = "#a33b24";
+    } else {
+      tone = "#8a8175";
+    }
+    nextLine = describeNext(today);
+    if (day.source === "skipped") {
+      meta = day.movedTo
+        ? day.skippedLabel + " moved to " + formatShort(day.movedTo) + "."
+        : day.skippedLabel + " moves to the next Rest day.";
+    } else if (day.source === "displaced" && day.fromDate) {
+      meta = "Moved from " + formatShort(day.fromDate) + ".";
+    } else if (day.cycleIndex != null) {
+      meta = "Step " + (day.cycleIndex + 1) + " of " + state.sequence.length + ".";
+    }
+  } else if (today < state.anchorDate) {
+    session = "Starts " + formatShort(state.anchorDate);
+    nextLine = state.sequence[0].label + " is the first session.";
+  }
+
+  if (customToday) {
+    const planned = day ? day.label : "";
+    session = customToday;
+    tone = "#1f4e63";
+    const extra = planned
+      ? "Extra for today. The split still has " + planned + " here."
+      : "Extra session for today only.";
+    meta = meta ? extra + " " + meta : extra;
+  }
+  if (noteToday) meta = meta ? meta + " Note: " + noteToday : "Note: " + noteToday;
+
+  card.style.setProperty("--tone", tone);
+  card.append(
+    kicker,
+    el("p", { class: "today-session" }, session),
+    el("p", { class: "today-next" }, nextLine),
+    meta ? el("p", { class: "today-meta" }, meta) : null
+  );
+
+  const months = visibleMonths();
+  const first = months[0];
+  const last = months[months.length - 1];
+  const sameYear = first.y === last.y;
+  const label = MONTHS[first.m] + (sameYear ? "" : " " + first.y) + " – " + MONTHS[last.m] + " " + last.y;
+  document.getElementById("range-label").textContent = label;
+  const fewer = document.getElementById("fewer-months");
+  const add = document.getElementById("add-month");
+  if (fewer) fewer.hidden = clampMonthCount(state.monthCount) <= MIN_MONTHS;
+  if (add) add.disabled = clampMonthCount(state.monthCount) >= MAX_MONTHS;
+}
+
+function describeNext(today) {
+  for (let i = 1; i <= 21; i++) {
+    const iso = addDaysISO(today, i);
+    const day = infoFor(iso) || (iso >= state.anchorDate ? resolved.days.get(iso) : null);
+    if (!day) continue;
+    if (day.kind === "vacation") continue;
+    const when = i === 1 ? "Tomorrow" : formatShort(iso);
+    const name = customName(state, iso) || day.label;
+    return "Next: " + name + " · " + when + ".";
+  }
+  return "Nothing else is scheduled in the next three weeks.";
+}
+
+function renderStrip() {
+  const host = document.getElementById("cycle-strip");
+  host.replaceChildren();
+  const today = todayISO();
+  const todayInfo = infoFor(today);
+  const wrap = el("div", { class: "strip" });
+  const head = el("div", { class: "strip-head" });
+  const list = el("ol");
+
+  if (!todayInfo && today < state.anchorDate) {
+    head.append(el("span", {}, "Starts " + formatShort(state.anchorDate)), el("span", {}, state.sequence.length + " steps"));
+    state.sequence.forEach((item, index) => {
+      const tone = item.kind === "training" ? toneForItem(state.sequence, item.id, item.label).bg : "#ddd4c6";
+      const li = el("li", { class: index === 0 ? "is-next" : "" }, [
+        el("span", { class: "pill-label" }, item.label),
+        el("span", { class: "pill-date" }, index === 0 ? "first day" : "step " + (index + 1)),
+      ]);
+      li.style.setProperty("--tone", tone);
+      list.append(li);
+    });
+    wrap.append(head, el("p", { class: "strip-note" }, "Today is before this plan. The first day back is " + state.sequence[0].label + "."), list);
+    host.append(wrap);
+    return;
+  }
+
+  if (todayInfo && today < state.anchorDate) {
+    head.append(el("span", {}, "Recorded"), el("span", {}, todayInfo.label));
+    wrap.append(head, el("p", { class: "strip-note" }, "This day is saved history from an earlier sequence."));
+    host.append(wrap);
+    return;
+  }
+
+  const cycleNumber = todayInfo ? todayInfo.cycleNumber : 0;
+  const cycleDays = [...resolved.days.values()]
+    .filter((day) => day.cycleNumber === cycleNumber && day.cycleIndex != null)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const stats = sequenceStats(state.sequence);
+  const liveRests = cycleDays.filter((day) => day.kind === "rest").length;
+  const liveTraining = cycleDays.filter((day) => day.kind === "training").length;
+  const complete = cycleDays.length === state.sequence.length;
+  const balanced = complete && liveRests === stats.rests;
+  head.append(
+    el("span", {}, "This cycle"),
+    el("span", {}, complete ? liveTraining + " training · " + liveRests + " rest" : "Current position")
+  );
+
+  let nextISO = null;
+  if (todayInfo && todayInfo.kind === "vacation") {
+    const upcoming = cycleDays.find((day) => day.date >= today);
+    nextISO = upcoming ? upcoming.date : null;
+  }
+
+  cycleDays.forEach((day) => {
+    const classes = [];
+    if (day.date === today) classes.push("is-today");
+    else if (day.date < today) classes.push("is-done");
+    if (nextISO && day.date === nextISO) classes.push("is-next");
+    const custom = customName(state, day.date);
+    const tone = custom
+      ? "#1f4e63"
+      : day.kind === "training" ? toneForItem(state.sequence, day.itemId, day.label).bg : "#ddd4c6";
+    const li = el("li", { class: classes.join(" ") }, [
+      el("span", { class: "pill-label" }, custom || day.label),
+      el("span", { class: "pill-date" }, (custom ? "extra · " : "") + formatShort(day.date)),
+    ]);
+    li.style.setProperty("--tone", tone);
+    if (day.date === today) li.setAttribute("aria-current", "date");
+    list.append(li);
+  });
+
+  wrap.append(head);
+  if (todayInfo && todayInfo.kind === "vacation") {
+    wrap.append(el("p", { class: "strip-note" }, "Today is vacation, so no step is used. Next up is " + todayInfo.resumesWith + "."));
+  } else if (complete && !balanced) {
+    wrap.append(el("p", { class: "strip-note" }, "A skipped session landed in another cycle. Across cycles the rest count still matches the sequence."));
+  }
+  wrap.append(list);
+  host.append(wrap);
+}
+
+function renderCalendar() {
+  const host = document.getElementById("calendar");
+  host.replaceChildren();
+  const today = todayISO();
+  let unplanned = false;
+
+  visibleMonths().forEach((month) => {
+    const card = el("article", { class: "month" });
+    card.append(el("h2", { class: "month-title" }, MONTHS[month.m] + " " + month.y));
+    const heads = el("div", { class: "weekdays" });
+    WEEKDAY_SHORT.forEach((name) => heads.append(el("span", {}, name)));
+    const grid = el("div", { class: "grid" });
+    monthCells(month.y, month.m).forEach((date) => {
+      const iso = toISO(date);
+      const inMonth = date.getMonth() === month.m;
+      const day = infoFor(iso);
+      const custom = customName(state, iso);
+      const note = dayNote(state, iso);
+      if (inMonth && !day) unplanned = true;
+      const classes = ["day"];
+      if (!inMonth) classes.push("is-outside");
+      if (iso === today) classes.push("is-today");
+      if (iso === popoverDate) classes.push("is-selected");
+      if (custom) classes.push("has-custom");
+      if (day) classes.push("kind-" + day.kind);
+      else classes.push("kind-empty");
+      if (day && day.source) classes.push("source-" + day.source);
+      if (rangeStart) {
+        const end = rangeEnd || rangeStart;
+        const lo = rangeStart < end ? rangeStart : end;
+        const hi = rangeStart < end ? end : rangeStart;
+        if (iso >= lo && iso <= hi) classes.push("in-range");
+        if (iso === lo || iso === hi) classes.push("range-edge");
+      }
+      const sub = displaySubtitle(day, iso);
+      const button = el("button", {
+        class: classes.join(" "),
+        type: "button",
+        "data-date": iso,
+        title: dayTitle(day, iso),
+        "aria-label": dayTitle(day, iso),
+        "aria-current": iso === today ? "date" : null,
+      }, [
+        el("span", { class: "num" }, String(date.getDate())),
+        el("span", { class: "chip" }, custom || (day ? day.label : "—")),
+        sub ? el("span", { class: "sub" }, sub) : null,
+        note ? el("span", { class: "day-note" }, note) : null,
+      ]);
+      if (day && day.kind === "training") {
+        const tone = toneForItem(state.sequence, day.itemId, day.label);
+        button.style.setProperty("--tone", tone.bg);
+        button.style.setProperty("--tone-fg", tone.fg);
+      }
+      grid.append(button);
+    });
+    card.append(heads, grid);
+    host.append(card);
+  });
+
+  const note = document.getElementById("start-note");
+  if (unplanned) {
+    note.hidden = false;
+    note.textContent = "Days before " + formatLong(state.anchorDate) + " have no recorded plan. Open one to start the sequence there.";
+  } else {
+    note.hidden = true;
+  }
+}
+
+function fillEditorNote() {
+  const note = document.getElementById("editor-note");
+  note.replaceChildren(document.createTextNode("Days before that date are cleared, and that date becomes step 1. Skips and vacations on or after that date stay."));
+  if (isDirty()) {
+    note.append(document.createTextNode(" "));
+    note.append(el("strong", {}, "Edits are not on the calendar yet."));
+  }
+}
+
+function renderEditorList() {
+  const list = document.getElementById("editor-list");
+  list.replaceChildren();
+  const stats = sequenceStats(draft);
+  const summary = document.getElementById("editor-summary");
+  summary.textContent = stats.total + " steps · " + stats.training + " training · " + stats.rests + " rest";
+  summary.className = "summary" + (stats.rests === 0 ? " warn" : "");
+  if (stats.rests === 0) {
+    summary.textContent += ". Add a Rest day or skips have nowhere to move a session.";
+  }
+
+  draft.forEach((item, index) => {
+    const trainingIndex = draft.slice(0, index + 1).filter((row) => row.kind === "training").length - 1;
+    const tone = item.kind === "training" ? TRAINING_COLORS[(trainingIndex + TRAINING_COLORS.length) % TRAINING_COLORS.length].bg : "#ddd4c6";
+    const row = el("div", { class: "seq-row" });
+    const up = el("button", { class: "icon-btn", type: "button", "data-action": "up", "data-index": String(index), "aria-label": "Move " + item.label + " up" }, "↑");
+    const down = el("button", { class: "icon-btn", type: "button", "data-action": "down", "data-index": String(index), "aria-label": "Move " + item.label + " down" }, "↓");
+    if (index === 0) up.disabled = true;
+    if (index === draft.length - 1) down.disabled = true;
+    const swatch = el("span", { class: "swatch" });
+    swatch.style.setProperty("--tone", tone);
+    const input = el("input", {
+      type: "text",
+      value: item.label,
+      maxlength: "48",
+      "data-action": "rename",
+      "data-index": String(index),
+      "aria-label": "Name of step " + (index + 1),
+      spellcheck: "false",
+    });
+    const train = el("button", {
+      type: "button",
+      "data-action": "kind",
+      "data-kind": "training",
+      "data-index": String(index),
+      "aria-pressed": item.kind === "training" ? "true" : "false",
+    }, "Train");
+    const rest = el("button", {
+      type: "button",
+      "data-action": "kind",
+      "data-kind": "rest",
+      "data-index": String(index),
+      "aria-pressed": item.kind === "rest" ? "true" : "false",
+    }, "Rest");
+    const remove = el("button", {
+      class: "icon-btn",
+      type: "button",
+      "data-action": "remove",
+      "data-index": String(index),
+      "aria-label": "Remove " + item.label,
+    }, "×");
+    if (draft.length === 1) remove.disabled = true;
+    row.append(up, down, swatch, input, el("div", { class: "seg" }, [train, rest]), remove);
+    list.append(row);
+  });
+
+  fillEditorNote();
+
+  if (editorFocusIndex != null) {
+    const focus = list.querySelector('[data-action="rename"][data-index="' + editorFocusIndex + '"]');
+    if (focus) {
+      focus.focus();
+      focus.select();
+    }
+    editorFocusIndex = null;
+  }
+}
+
+function renderTools() {
+  const span = parseInt(document.getElementById("next-n").value, 10);
+  document.getElementById("day-word").textContent = span === 1 ? "day" : "days";
+  const rests = hasRest(state.sequence);
+  document.getElementById("skip-next").disabled = !rests;
+  document.getElementById("range-skip").disabled = !rests;
+  document.getElementById("range-mode").setAttribute("aria-pressed", rangeMode ? "true" : "false");
+  document.getElementById("range-mode").textContent = rangeMode ? "Cancel range" : "Select a range";
+  document.body.classList.toggle("is-ranging", rangeMode);
+
+  const status = document.getElementById("range-status");
+  const actions = document.getElementById("range-actions");
+  if (!rangeMode) {
+    status.textContent = rests ? "Or select a stretch of days on the calendar." : "Add a Rest day to the sequence before skipping.";
+    actions.hidden = true;
+    return;
+  }
+  if (!rangeStart) {
+    status.textContent = "Click the first day, then the last day.";
+    actions.hidden = true;
+    return;
+  }
+  if (!rangeEnd) {
+    status.textContent = formatShort(rangeStart) + " selected. Click the last day.";
+    actions.hidden = true;
+    return;
+  }
+  const end = rangeEnd || rangeStart;
+  const lo = rangeStart < end ? rangeStart : end;
+  const hi = rangeStart < end ? end : rangeStart;
+  let count = 0;
+  for (let d = lo; d <= hi; d = addDaysISO(d, 1)) count += 1;
+  status.textContent = formatShort(lo) + " – " + formatShort(hi) + " · " + count + (count === 1 ? " day" : " days");
+  actions.hidden = !rangeEnd;
+}
+
+function refresh() {
+  recompute();
+  renderHeader();
+  renderStrip();
+  renderCalendar();
+  renderTools();
+  if (popoverDate) {
+    const button = document.querySelector('.day[data-date="' + popoverDate + '"]');
+    if (!button) closePopover();
+    else {
+      renderPopover();
+      positionPopover(button);
+    }
+  }
+}
+
+function renderPopover() {
+  const iso = popoverDate;
+  const pop = document.getElementById("popover");
+  const day = infoFor(iso);
+  const custom = customName(state, iso);
+  const note = dayNote(state, iso);
+  const historical = iso < state.anchorDate && !!state.history[iso];
+  const unplanned = iso < state.anchorDate && !state.history[iso];
+  const detail = custom
+    ? "Extra for this day only. " + (day ? "The split still has " + day.label + " here. " : "") + explain(day, iso)
+    : explain(day, iso);
+  pop.replaceChildren();
+  pop.append(
+    el("p", { class: "pop-date" }, formatLong(iso)),
+    el("p", { class: "pop-label" }, custom || (day ? day.label : "No plan")),
+    el("p", { class: "pop-note" }, detail)
+  );
+  const actions = el("div", { class: "pop-actions" });
+
+  if (unplanned) {
+    actions.append(el("button", { class: "btn btn-primary", type: "button", "data-pop": "start" }, "Apply the current sequence from this day"));
+  } else if (historical) {
+    actions.append(el("button", { class: "btn", type: "button", "data-pop": "use-date" }, "Set the apply date to this day"));
+  } else {
+    const override = state.overrides[iso];
+    const skip = el("button", {
+      class: "btn" + (override === "skipped" ? " is-on" : " btn-primary"),
+      type: "button",
+      "data-pop": "skip",
+      "aria-pressed": override === "skipped" ? "true" : "false",
+    }, override === "skipped" ? "Clear skip" : "Skip this day");
+    const vacation = el("button", {
+      class: "btn" + (override === "vacation" ? " is-on" : ""),
+      type: "button",
+      "data-pop": "vacation",
+      "aria-pressed": override === "vacation" ? "true" : "false",
+    }, override === "vacation" ? "Clear vacation" : "Mark as vacation");
+    const clear = el("button", { class: "btn", type: "button", "data-pop": "clear" }, "Clear override");
+    if (!override) clear.disabled = true;
+    if (!hasRest(state.sequence) && override !== "skipped") skip.disabled = true;
+    if (day && day.kind === "rest" && override !== "skipped") skip.disabled = true;
+    actions.append(skip, vacation, clear);
+  }
+  const extra = el("div", { class: "pop-extra" });
+  extra.append(el("label", { for: "day-custom" }, "Custom workout, this day only"));
+  const customInput = el("input", {
+    id: "day-custom",
+    type: "text",
+    maxlength: "48",
+    placeholder: "Name for this date",
+    autocomplete: "off",
+  });
+  customInput.value = custom;
+  const saveCustom = el("button", { class: "btn btn-primary", type: "button", "data-pop": "save-custom" }, "Save custom workout");
+  const clearCustom = el("button", { class: "btn", type: "button", "data-pop": "clear-custom" }, "Clear custom workout");
+  if (!custom) clearCustom.disabled = true;
+  extra.append(
+    customInput,
+    el("p", { class: "pop-hint" }, "Only this date changes. The other days keep the split."),
+    saveCustom,
+    clearCustom,
+    el("label", { for: "day-note" }, "Note for this day")
+  );
+  const noteInput = el("textarea", { id: "day-note", rows: "3", maxlength: "400", placeholder: "Only you, only this date" });
+  noteInput.value = note;
+  const saveNote = el("button", { class: "btn", type: "button", "data-pop": "save-note" }, "Save note");
+  const clearNote = el("button", { class: "btn", type: "button", "data-pop": "clear-note" }, "Clear note");
+  if (!note) clearNote.disabled = true;
+  extra.append(noteInput, saveNote, clearNote);
+  pop.append(actions, extra);
+  pop.hidden = false;
+}
+
+function positionPopover(anchor) {
+  const pop = document.getElementById("popover");
+  const rect = anchor.getBoundingClientRect();
+  const width = pop.offsetWidth;
+  const height = pop.offsetHeight;
+  let left = rect.left;
+  let top = rect.bottom + 8;
+  if (left + width > window.innerWidth - 12) left = window.innerWidth - width - 12;
+  if (left < 12) left = 12;
+  if (top + height > window.innerHeight - 12) top = rect.top - height - 8;
+  if (top < 8) top = 8;
+  pop.style.left = left + "px";
+  pop.style.top = top + "px";
+}
+
+function openPopover(iso, anchor) {
+  popoverDate = iso;
+  renderCalendar();
+  renderPopover();
+  const button = document.querySelector('.day[data-date="' + iso + '"]') || anchor;
+  positionPopover(button);
+}
+
+function closePopover() {
+  if (!popoverDate) return;
+  popoverDate = null;
+  document.getElementById("popover").hidden = true;
+  document.querySelectorAll(".day.is-selected").forEach((node) => node.classList.remove("is-selected"));
+}
+
+function commitSequence(dateISO, seq, resetDraft) {
+  state = applySequenceTo(state, dateISO, seq);
+  save();
+  if (resetDraft) draft = cloneSeq(state.sequence);
+  renderEditorList();
+  refresh();
+}
+
+function applySpan(start, end, mode) {
+  if (start > end) {
+    const swap = start;
+    start = end;
+    end = swap;
+  }
+  if (mode === "skipped" && !hasRest(state.sequence)) {
+    toast("Add a Rest day to the cycle first. A skipped session needs a later Rest to move onto.");
+    return;
+  }
+  let changed = 0;
+  let leftHistory = 0;
+  for (let d = start; d <= end; d = addDaysISO(d, 1)) {
+    if (d < state.anchorDate) {
+      leftHistory += 1;
+      continue;
+    }
+    if (mode === "clear") delete state.overrides[d];
+    else state.overrides[d] = mode;
+    changed += 1;
+  }
+  if (!changed) {
+    toast("Those days are recorded history and were left as they are.");
+    return;
+  }
+  save();
+  exitRangeMode();
+  refresh();
+  if (leftHistory) toast("Updated the days in the plan. Earlier recorded days were left as they are.");
+  else if (mode === "skipped") toast("Skipped " + changed + (changed === 1 ? " day." : " days.") + " Training moves onto later Rest days.");
+  else if (mode === "vacation") toast("Marked " + changed + (changed === 1 ? " vacation day." : " vacation days.") + " The sequence waits.");
+  else toast("Cleared overrides on " + changed + (changed === 1 ? " day." : " days."));
+}
+
+function exitRangeMode() {
+  rangeMode = false;
+  rangeStart = null;
+  rangeEnd = null;
+}
+
+function readForwardCount() {
+  const n = parseInt(document.getElementById("next-n").value, 10);
+  if (!Number.isFinite(n) || n < 1) {
+    toast("Enter how many days to change.");
+    return null;
+  }
+  return Math.min(60, n);
+}
+
+function onDayClick(iso, button) {
+  if (rangeMode) {
+    if (!rangeStart || rangeEnd) {
+      rangeStart = iso;
+      rangeEnd = null;
+    } else {
+      rangeEnd = iso;
+    }
+    closePopover();
+    renderCalendar();
+    renderTools();
+    return;
+  }
+  if (popoverDate === iso) {
+    closePopover();
+    return;
+  }
+  openPopover(iso, button);
+}
+
+function storeNote(iso, text) {
+  const clean = cleanNote(text);
+  if (!clean && !dayNote(state, iso)) {
+    toast("Type a note for this day.");
+    return;
+  }
+  if (!state.notes) state.notes = {};
+  if (clean) state.notes[iso] = clean;
+  else delete state.notes[iso];
+  save();
+  refresh();
+  toast(clean ? "Note saved for " + formatShort(iso) + "." : "Note cleared.");
+}
+
+function storeCustom(iso, text) {
+  const clean = cleanCustom(text);
+  if (!clean && !customName(state, iso)) {
+    toast("Type a name for this day.");
+    return;
+  }
+  if (!state.customWorkouts) state.customWorkouts = {};
+  if (clean) state.customWorkouts[iso] = clean;
+  else delete state.customWorkouts[iso];
+  save();
+  refresh();
+  toast(clean
+    ? clean + " is only on " + formatShort(iso) + ". The other days stay as they are."
+    : "Custom workout cleared.");
+}
+
+function onPopoverClick(action) {
+  const iso = popoverDate;
+  if (!iso || !action) return;
+  if (action === "save-note" || action === "clear-note") {
+    const text = action === "clear-note" ? "" : document.getElementById("day-note").value;
+    storeNote(iso, text);
+    return;
+  }
+  if (action === "save-custom" || action === "clear-custom") {
+    const text = action === "clear-custom" ? "" : document.getElementById("day-custom").value;
+    storeCustom(iso, text);
+    return;
+  }
+  if (action === "start") {
+    const dirty = isDirty();
+    commitSequence(iso, state.sequence, !dirty);
+    toast(dirty
+      ? "Sequence started on " + formatShort(iso) + ". Your editor edits are still unapplied."
+      : "Sequence started on " + formatShort(iso) + ".");
+    return;
+  }
+  if (action === "use-date") {
+    document.getElementById("apply-date").value = iso;
+    document.getElementById("apply-btn").scrollIntoView({ block: "nearest" });
+    toast("Apply date set to " + formatShort(iso) + ". Review the sequence, then apply it.");
+    closePopover();
+    return;
+  }
+  if (iso < state.anchorDate) {
+    toast("This day is saved history. Set it as the apply date to rewrite from here.");
+    return;
+  }
+  if (action === "clear") {
+    delete state.overrides[iso];
+  } else if (action === "skip") {
+    if (state.overrides[iso] === "skipped") {
+      delete state.overrides[iso];
+    } else {
+      const day = infoFor(iso);
+      if (!hasRest(state.sequence)) {
+        toast("Add a Rest day to the cycle first. A skipped session needs a later Rest to move onto.");
+        return;
+      }
+      if (day && day.kind === "rest") {
+        toast("This day is already Rest, so there is nothing to move.");
+        return;
+      }
+      state.overrides[iso] = "skipped";
+    }
+  } else if (action === "vacation") {
+    if (state.overrides[iso] === "vacation") delete state.overrides[iso];
+    else state.overrides[iso] = "vacation";
+  }
+  save();
+  refresh();
+  const updated = infoFor(iso);
+  if (action === "skip" && state.overrides[iso] === "skipped" && updated && updated.source === "skipped") {
+    toast(updated.movedTo
+      ? updated.skippedLabel + " moved to " + formatLong(updated.movedTo) + "."
+      : updated.skippedLabel + " will move to the next Rest day.");
+  } else if (action === "skip") {
+    toast("Skip cleared.");
+  } else if (action === "vacation" && state.overrides[iso] === "vacation" && updated) {
+    toast("Vacation. Next session is " + updated.resumesWith + ".");
+  } else if (action === "vacation") {
+    toast("Vacation cleared.");
+  } else if (action === "clear") {
+    toast("Override cleared.");
+  }
+}
+
+function onSidebarClick(event) {
+  const button = event.target.closest("button");
+  if (!button || button.disabled) return;
+  const action = button.dataset.action;
+  const index = button.dataset.index == null ? -1 : Number(button.dataset.index);
+
+  if (action === "rename") return;
+  if (action === "up" && index > 0) {
+    const row = draft.splice(index, 1)[0];
+    draft.splice(index - 1, 0, row);
+    renderEditorList();
+    return;
+  }
+  if (action === "down" && index >= 0 && index < draft.length - 1) {
+    const row = draft.splice(index, 1)[0];
+    draft.splice(index + 1, 0, row);
+    renderEditorList();
+    return;
+  }
+  if (action === "remove" && draft.length > 1) {
+    draft.splice(index, 1);
+    renderEditorList();
+    return;
+  }
+  if (action === "kind") {
+    draft[index].kind = button.dataset.kind === "rest" ? "rest" : "training";
+    renderEditorList();
+    return;
+  }
+  if (button.id === "add-day") {
+    draft.push({ id: uid(), label: "New day", kind: "training" });
+    editorFocusIndex = draft.length - 1;
+    renderEditorList();
+    return;
+  }
+  if (button.id === "apply-btn") {
+    const date = document.getElementById("apply-date").value;
+    try {
+      commitSequence(date, draft, true);
+      toast("Sequence applied from " + formatShort(date) + ". Days before that are cleared.");
+    } catch (err) {
+      toast(err.message);
+    }
+    return;
+  }
+  if (button.id === "skip-next" || button.id === "vacation-next") {
+    const count = readForwardCount();
+    if (!count) return;
+    let start = todayISO();
+    if (start < state.anchorDate) {
+      start = state.anchorDate;
+      toast("The plan starts " + formatShort(state.anchorDate) + ", so the change starts then.");
+    }
+    applySpan(start, addDaysISO(start, count - 1), button.id === "skip-next" ? "skipped" : "vacation");
+    return;
+  }
+  if (button.id === "range-mode") {
+    if (rangeMode) exitRangeMode();
+    else {
+      rangeMode = true;
+      rangeStart = null;
+      rangeEnd = null;
+      closePopover();
+    }
+    renderCalendar();
+    renderTools();
+    return;
+  }
+  if (button.id === "range-cancel") {
+    exitRangeMode();
+    renderCalendar();
+    renderTools();
+    return;
+  }
+  if (button.id === "range-skip" || button.id === "range-vacation" || button.id === "range-clear") {
+    if (!rangeStart || !rangeEnd) return;
+    const mode = button.id === "range-skip" ? "skipped" : button.id === "range-vacation" ? "vacation" : "clear";
+    applySpan(rangeStart, rangeEnd, mode);
+    return;
+  }
+  if (button.id === "reset-btn") {
+    if (!confirm("Erase the saved schedule and start over from today?")) return;
+    state = defaultState();
+    draft = cloneSeq(state.sequence);
+    save();
+    view = viewAroundToday();
+    document.getElementById("apply-date").value = state.anchorDate;
+    exitRangeMode();
+    closePopover();
+    renderEditorList();
+    refresh();
+    toast("Plan reset. Gym Day 1 is " + formatLong(state.anchorDate) + ".");
+  }
+}
+
+function onSidebarInput(event) {
+  const input = event.target;
+  if (input.dataset.action !== "rename") return;
+  const index = Number(input.dataset.index);
+  draft[index].label = input.value;
+  fillEditorNote();
+}
+
+function shiftView(delta) {
+  const date = new Date(view.y, view.m + delta, 1);
+  view = { y: date.getFullYear(), m: date.getMonth() };
+  closePopover();
+  refresh();
+}
+
+function changeMonthCount(delta) {
+  const next = clampMonthCount(state.monthCount) + delta;
+  if (next < MIN_MONTHS || next > MAX_MONTHS) return;
+  state.monthCount = next;
+  save();
+  closePopover();
+  refresh();
+  if (delta > 0) {
+    const cards = document.querySelectorAll(".month");
+    const last = cards[cards.length - 1];
+    if (last) last.scrollIntoView({ block: "nearest" });
+  }
+}
+
+function bind() {
+  document.getElementById("jump-today").addEventListener("click", () => {
+    const now = todayISO();
+    view = viewAroundToday();
+    closePopover();
+    refresh();
+    const button = document.querySelector('.day[data-date="' + now + '"]:not(.is-outside)');
+    if (button) button.focus();
+  });
+  document.getElementById("prev-month").addEventListener("click", () => shiftView(-1));
+  document.getElementById("next-month").addEventListener("click", () => shiftView(1));
+  document.getElementById("add-month").addEventListener("click", () => changeMonthCount(1));
+  document.getElementById("fewer-months").addEventListener("click", () => changeMonthCount(-1));
+  document.getElementById("save-settings").addEventListener("click", () => downloadSettings());
+  document.getElementById("load-settings").addEventListener("click", () => {
+    document.getElementById("settings-file").click();
+  });
+  document.getElementById("settings-file").addEventListener("change", (event) => {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = "";
+    readSettingsFile(file);
+  });
+  document.getElementById("calendar").addEventListener("click", (event) => {
+    const button = event.target.closest(".day");
+    if (!button) return;
+    onDayClick(button.dataset.date, button);
+  });
+  document.getElementById("popover").addEventListener("click", (event) => {
+    event.stopPropagation();
+    const button = event.target.closest("button");
+    if (!button) return;
+    onPopoverClick(button.dataset.pop);
+  });
+  document.getElementById("sidebar").addEventListener("click", onSidebarClick);
+  document.getElementById("sidebar").addEventListener("input", (event) => {
+    onSidebarInput(event);
+    if (event.target.id === "next-n") renderTools();
+  });
+  document.addEventListener("click", (event) => {
+    if (!popoverDate) return;
+    if (event.target.closest("#popover") || event.target.closest(".day")) return;
+    closePopover();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    if (popoverDate) closePopover();
+    else if (rangeMode) {
+      exitRangeMode();
+      renderCalendar();
+      renderTools();
+    }
+  });
+  window.addEventListener("scroll", () => closePopover(), true);
+  window.addEventListener("resize", () => closePopover());
+}
+
+function init() {
+  let tests = { passed: 0, failed: [] };
+  try {
+    tests = runSelfTests();
+  } catch (err) {
+    tests = { passed: 0, failed: [String(err)] };
+  }
+  if (tests.failed.length) {
+    const banner = document.createElement("div");
+    banner.id = "test-banner";
+    banner.textContent = "Schedule self-test failed: " + tests.failed.join(" | ");
+    document.body.prepend(banner);
+    console.error(tests.failed);
+  }
+
+  state = loadState();
+  save();
+  draft = cloneSeq(state.sequence);
+  view = viewAroundToday();
+  document.getElementById("apply-date").value = state.anchorDate;
+  bind();
+  renderEditorList();
+  refresh();
+  if (new URLSearchParams(location.search).get("selftest") === "1") runDomSelfTest();
+}
+
+function runDomSelfTest() {
+  let previous = null;
+  try {
+    previous = localStorage.getItem(STORAGE_KEY);
+  } catch (err) {
+    previous = null;
+  }
+  const problems = [];
+  const check = (cond, message) => {
+    if (!cond) problems.push(message);
+  };
+  const chipOf = (iso) => {
+    const node = document.querySelector('.day[data-date="' + iso + '"]:not(.is-outside) .chip');
+    return node ? node.textContent : "(missing " + iso + ")";
+  };
+  const chips = (start, count) => {
+    const out = [];
+    for (let i = 0; i < count; i++) out.push(chipOf(addDaysISO(start, i)));
+    return out;
+  };
+  const show = (anchor, overrides) => {
+    state = {
+      sequence: defaultSequence(),
+      anchorDate: anchor,
+      overrides: overrides || {},
+      history: {},
+      fixedStart: PLAN_START,
+    };
+    draft = cloneSeq(state.sequence);
+    const parts = anchor.split("-").map(Number);
+    view = { y: parts[0], m: parts[1] - 1 };
+    popoverDate = null;
+    document.getElementById("popover").hidden = true;
+    exitRangeMode();
+    renderEditorList();
+    refresh();
+  };
+
+  try {
+    show("2026-11-17");
+    check(document.body.textContent.includes("November 2026"), "November is shown");
+    check(document.body.textContent.includes("December 2026"), "December is shown");
+    check(document.body.textContent.includes("January 2027"), "January is shown");
+    const heads = [...document.querySelectorAll(".weekdays span")].slice(0, 7).map((node) => node.textContent).join(",");
+    check(heads === "Mon,Tue,Wed,Thu,Fri,Sat,Sun", "week starts Monday (" + heads + ")");
+    check(JSON.stringify(chips("2026-11-17", 7)) === JSON.stringify([
+      "Gym Day 1", "Gym Day 2", "Cardio", "Gym Day 3", "Gym Day 4", "Rest", "Rest",
+    ]), "plain week: " + chips("2026-11-17", 7).join(", "));
+
+    const cardioBtn = document.querySelector('.day[data-date="2026-11-19"]:not(.is-outside)');
+    cardioBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    const pop = document.getElementById("popover");
+    check(pop.hidden === false, "clicking a day opens actions");
+    check(pop.textContent.includes("Cardio"), "popover names Cardio");
+    pop.querySelector('[data-pop="skip"]').dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    check(pop.hidden === false, "popover stays open after skip");
+    check(pop.textContent.includes("moves to"), "popover explains where Cardio went");
+    check(JSON.stringify(chips("2026-11-17", 7)) === JSON.stringify([
+      "Gym Day 1", "Gym Day 2", "Rest", "Gym Day 3", "Gym Day 4", "Cardio", "Rest",
+    ]), "skip cardio: " + chips("2026-11-17", 7).join(", "));
+    const sub = document.querySelector('.day[data-date="2026-11-19"]:not(.is-outside) .sub');
+    check(sub && sub.textContent.includes("Cardio"), "skipped cell names the moved session");
+    check(loadState().overrides["2026-11-19"] === "skipped", "skip is stored in localStorage");
+
+    popoverDate = "2026-11-19";
+    onPopoverClick("clear");
+    check(chipOf("2026-11-19") === "Cardio", "clear restores Cardio");
+    check(chipOf("2026-11-22") === "Rest", "clear restores the rest day");
+
+    show("2026-11-17", { "2026-11-18": "vacation", "2026-11-19": "vacation" });
+    check(JSON.stringify(chips("2026-11-17", 5)) === JSON.stringify([
+      "Gym Day 1", "Vacation", "Vacation", "Gym Day 2", "Cardio",
+    ]), "vacation: " + chips("2026-11-17", 5).join(", "));
+
+    show("2026-11-17");
+    document.getElementById("range-mode").click();
+    document.querySelector('.day[data-date="2026-11-17"]:not(.is-outside)').click();
+    document.querySelector('.day[data-date="2026-11-18"]:not(.is-outside)').click();
+    document.getElementById("range-skip").click();
+    check(JSON.stringify(chips("2026-11-17", 7)) === JSON.stringify([
+      "Rest", "Rest", "Cardio", "Gym Day 3", "Gym Day 4", "Gym Day 1", "Gym Day 2",
+    ]), "range skip: " + chips("2026-11-17", 7).join(", "));
+
+    show(todayISO());
+    document.getElementById("next-n").value = "1";
+    document.getElementById("vacation-next").click();
+    check(chipOf(todayISO()) === "Vacation", "vacation from today");
+    check(chipOf(addDaysISO(todayISO(), 1)) === "Gym Day 1", "the sequence waits on vacation");
+
+    show(todayISO());
+    document.getElementById("next-n").value = "1";
+    document.getElementById("skip-next").click();
+    check(chipOf(todayISO()) === "Rest", "skip from today");
+    check(chipOf(addDaysISO(todayISO(), 5)) === "Gym Day 1", "skipped Gym Day 1 lands on the first rest");
+
+    show("2026-11-17");
+    draft[2].label = "Run";
+    document.getElementById("apply-date").value = "2026-11-20";
+    check(chipOf("2026-11-19") === "Cardio", "unapplied rename stays off the calendar");
+    document.getElementById("apply-btn").click();
+    check(chipOf("2026-11-17") === "—", "days before the new schedule are cleared");
+    check(chipOf("2026-11-19") === "—", "the old Cardio day is cleared");
+    check(Object.keys(state.history).length === 0, "apply stores no history");
+    check(chipOf("2026-11-20") === "Gym Day 1", "applied sequence starts at step 1");
+    check(chipOf("2026-11-22") === "Run", "renamed step is on the calendar");
+    const trainBg = getComputedStyle(document.querySelector('.day[data-date="2026-11-20"]:not(.is-outside) .chip')).backgroundColor;
+    const restBg = getComputedStyle(document.querySelector('.day[data-date="2026-11-25"]:not(.is-outside) .chip')).backgroundColor;
+    check(trainBg !== "rgba(0, 0, 0, 0)" && trainBg !== "transparent", "training chip is filled (" + trainBg + ")");
+    check(restBg === "rgba(0, 0, 0, 0)" || restBg === "transparent", "rest chip stays quiet (" + restBg + ")");
+    if (todayISO() === "2026-11-17") {
+      show("2026-11-17");
+      check(document.querySelector(".today-session").textContent === "Gym Day 1", "today card shows Gym Day 1");
+    }
+  } catch (err) {
+    problems.push("threw " + (err && err.stack ? err.stack : err));
+  }
+
+  try {
+    if (previous == null) localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, previous);
+  } catch (err) {
+    /* The check page could not restore the saved plan. */
+  }
+  state = loadState();
+  draft = cloneSeq(state.sequence);
+  const now = todayISO();
+  const parts = now.split("-").map(Number);
+  view = { y: parts[0], m: parts[1] - 1 };
+  popoverDate = null;
+  document.getElementById("popover").hidden = true;
+  exitRangeMode();
+  renderEditorList();
+  refresh();
+
+  const pre = document.createElement("pre");
+  pre.id = "dom-selftest";
+  pre.textContent = problems.length ? "DOM FAIL\n" + problems.join("\n") : "DOM PASS";
+  document.body.append(pre);
+}
+
+if (typeof document !== "undefined") init();
+</script>
+</body>
+</html>
