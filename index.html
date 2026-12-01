@@ -493,6 +493,60 @@
 
   .add-row { margin: 8px 0 12px; }
 
+  .exercise-add {
+    display: flex;
+    gap: 6px;
+    margin: 8px 0;
+  }
+
+  .exercise-add input {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 8px;
+    padding: 7px 8px;
+    font-size: 16px;
+  }
+
+  .exercise-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .exercise-row label {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+  }
+
+  .exercise-row label span {
+    overflow-wrap: anywhere;
+  }
+
+  .exercise-row input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+    accent-color: var(--teal);
+  }
+
+  .exercise-row.is-done label span {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+
+  .exercise-empty {
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
   .apply-row label, .next-row {
     font-size: 13px;
   }
@@ -706,7 +760,7 @@
           </label>
           <button class="btn btn-primary" id="apply-btn" type="button">Apply</button>
         </div>
-        <p class="editor-note" id="editor-note">Days before that date are cleared, and that date becomes step 1. Skips and vacations on or after that date stay.</p>
+        <p class="editor-note" id="editor-note">Days before that date are cleared, and that date becomes step 1. Skips and vacations on or after that date stay. A start more than a week ago opens that month.</p>
       </section>
 
       <section class="panel" id="tools">
@@ -729,6 +783,20 @@
           <button class="btn" id="range-vacation" type="button">Vacation</button>
           <button class="btn" id="range-clear" type="button">Clear overrides</button>
           <button class="btn" id="range-cancel" type="button">Cancel</button>
+        </div>
+      </section>
+
+      <section class="panel" id="exercises">
+        <h2>Exercises</h2>
+        <p class="help">Tick what you have done. This list is not tied to the calendar. Clear ticks keeps the names. Clear the list removes them.</p>
+        <div id="exercise-list"></div>
+        <div class="exercise-add">
+          <input id="exercise-name" type="text" maxlength="48" placeholder="Exercise name" autocomplete="off">
+          <button class="btn" id="add-exercise" type="button">Add</button>
+        </div>
+        <div class="add-row">
+          <button class="btn" id="clear-exercise-ticks" type="button">Clear ticks</button>
+          <button class="btn" id="clear-exercise-list" type="button">Clear the list</button>
         </div>
       </section>
 
@@ -812,6 +880,7 @@ function defaultState() {
     history: {},
     notes: {},
     customWorkouts: {},
+    exercises: [],
     // Marks this save as current. It is not the day the plan begins.
     // Missing this flag still means an old save, which load moves to 21 Nov once.
     fixedStart: PLAN_START,
@@ -858,6 +927,13 @@ function viewAroundToday() {
   return monthViewFor(lookbackISO(todayISO()));
 }
 
+function viewForPlan(model) {
+  const lookback = lookbackISO(todayISO());
+  const earliest = model && model.anchorDate ? earliestRecordedISO(model) : lookback;
+  if (earliest < lookback) return monthViewFor(earliest);
+  return viewAroundToday();
+}
+
 function earliestRecordedISO(model) {
   let earliest = model.anchorDate;
   Object.keys(model.history || {}).forEach((key) => {
@@ -902,6 +978,22 @@ function readStringMap(raw, clean) {
     if (!isISO(key)) return;
     const text = clean(value);
     if (text) out[key] = text;
+  });
+  return out;
+}
+
+function sanitizeExercises(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  raw.forEach((item) => {
+    if (!item || typeof item !== "object") return;
+    const name = cleanCustom(item.name || item.label || "");
+    if (!name) return;
+    out.push({
+      id: String(item.id || uid()),
+      name: name,
+      done: Boolean(item.done),
+    });
   });
   return out;
 }
@@ -1093,6 +1185,7 @@ function applySequenceTo(model, dateISO, nextSequence) {
     history: {},
     notes: readStringMap(model.notes, cleanNote),
     customWorkouts: readStringMap(model.customWorkouts, cleanCustom),
+    exercises: sanitizeExercises(model.exercises),
     fixedStart: model.fixedStart || PLAN_START,
     monthCount: clampMonthCount(model.monthCount),
   };
@@ -1343,6 +1436,13 @@ function testApplyClearsDaysBefore() {
   assertEqual(next.monthCount, 4, "the visible month count stays");
   assertEqual(next.notes["2026-11-24"], "keep me", "a note stays on its date when the split changes");
   assertEqual(next.customWorkouts["2026-11-24"], "Hill run", "a custom workout stays on its date");
+  const withExercises = applySequenceTo({
+    sequence: defaultSequence(),
+    anchorDate: "2026-11-24",
+    overrides: {},
+    exercises: [{ id: "pull", name: "Pull ups", done: true }],
+  }, "2026-11-25", defaultSequence());
+  assertEqual(withExercises.exercises, [{ id: "pull", name: "Pull ups", done: true }], "applying a split keeps the exercise list");
   const live = labels(next.sequence, next.anchorDate, next.overrides, 3).labels;
   assertEqual(live, ["Push", "Vacation", "Gym Day 2"], "step 1 is the new split, then the kept vacation");
 }
@@ -1364,7 +1464,9 @@ function runSelfTests() {
     testCustomDayStaysOnOneDate,
     testApplyClearsDaysBefore,
     testSettingsFile,
+    testExerciseList,
     testNewPlanStartsToday,
+    testBackdatedPlanOpensItsMonth,
   ];
   const failed = [];
   tests.forEach((test) => {
@@ -1387,6 +1489,7 @@ function stateFromStored(data, migrate) {
   });
   let notes = readStringMap(data.notes, cleanNote);
   let customWorkouts = readStringMap(data.customWorkouts, cleanCustom);
+  let exercises = sanitizeExercises(data.exercises);
   const history = {};
   Object.entries(data.history || {}).forEach(([key, value]) => {
     if (!isISO(key) || !value || typeof value.label !== "string") return;
@@ -1412,6 +1515,7 @@ function stateFromStored(data, migrate) {
     Object.keys(history).forEach((key) => delete history[key]);
     notes = {};
     customWorkouts = {};
+    exercises = [];
   }
   return {
     sequence,
@@ -1420,6 +1524,7 @@ function stateFromStored(data, migrate) {
     history,
     notes,
     customWorkouts,
+    exercises,
     fixedStart: PLAN_START,
     monthCount: clampMonthCount(data.monthCount),
   };
@@ -1445,6 +1550,7 @@ function exportSettings() {
     history: JSON.parse(JSON.stringify(state.history || {})),
     notes: readStringMap(state.notes, cleanNote),
     customWorkouts: readStringMap(state.customWorkouts, cleanCustom),
+    exercises: sanitizeExercises(state.exercises),
     fixedStart: PLAN_START,
     monthCount: clampMonthCount(state.monthCount),
   };
@@ -1468,6 +1574,7 @@ function testSettingsFile() {
     history: { "2026-11-30": { label: "Rest", kind: "rest", source: "planned" } },
     notes: { "2026-12-02": "sore" },
     customWorkouts: { "2026-12-04": "Swim" },
+    exercises: [{ id: "row", name: "Row", done: true }],
     monthCount: 6,
   };
   const loaded = settingsFromData(JSON.parse(JSON.stringify(file)));
@@ -1477,9 +1584,11 @@ function testSettingsFile() {
   assertEqual(loaded.monthCount, 6, "loaded file keeps how many months are shown");
   assertEqual(loaded.notes["2026-12-02"], "sore", "loaded file keeps a note");
   assertEqual(loaded.customWorkouts["2026-12-04"], "Swim", "loaded file keeps a custom workout");
+  assertEqual(loaded.exercises, [{ id: "row", name: "Row", done: true }], "loaded file keeps the exercise list");
   const bare = settingsFromData({ sequence: defaultSequence(), anchorDate: "2026-12-01" });
   assertEqual(bare.notes, {}, "an older file loads with no notes");
   assertEqual(bare.customWorkouts, {}, "an older file loads with no custom workouts");
+  assertEqual(bare.exercises, [], "an older file loads with no exercise list");
   assertEqual(loaded.fixedStart, PLAN_START, "loaded file will not be moved on the next reload");
   let failed = false;
   try {
@@ -1489,6 +1598,34 @@ function testSettingsFile() {
     assertEqual(err.message, "The file has no sequence.", "empty settings file is refused");
   }
   if (failed) throw new Error("empty settings file was accepted");
+}
+
+function testExerciseList() {
+  const clean = sanitizeExercises([
+    { id: "pull", name: "  Pull ups  ", done: true },
+    { name: "   ", done: true },
+    { name: "Squat", done: false },
+    "nope",
+  ]);
+  assertEqual(clean.map((item) => item.name + (item.done ? ":done" : "")), ["Pull ups:done", "Squat"], "blank exercise names are dropped");
+  const anchor = "2026-11-24";
+  const plain = labels(defaultSequence(), anchor, {}, 3).labels;
+  const resolved = resolveSchedule({
+    sequence: defaultSequence(),
+    anchorDate: anchor,
+    overrides: {},
+    exercises: clean,
+  }, addDaysISO(anchor, 2));
+  const got = [];
+  for (let i = 0; i < 3; i++) got.push(resolved.days.get(addDaysISO(anchor, i)).label);
+  assertEqual(got, plain, "the exercise list does not move the calendar");
+  const loaded = stateFromStored({
+    sequence: defaultSequence(),
+    anchorDate: anchor,
+    exercises: [{ name: "Row", done: 1 }],
+  }, false);
+  assertEqual(loaded.exercises[0].name, "Row", "a loaded exercise keeps its name");
+  assertEqual(loaded.exercises[0].done, true, "a loaded exercise keeps its tick");
 }
 
 function testNewPlanStartsToday() {
@@ -1532,6 +1669,38 @@ function testNewPlanStartsToday() {
   );
 }
 
+function testBackdatedPlanOpensItsMonth() {
+  const today = todayISO();
+  const lookback = lookbackISO(today);
+  assertEqual(
+    viewForPlan({ anchorDate: today, history: {} }),
+    monthViewFor(lookback),
+    "a plan that starts today keeps the seven-day lookback"
+  );
+  const within = addDaysISO(today, -3);
+  const withinStart = within < lookback ? within : lookback;
+  assertEqual(
+    viewForPlan({ anchorDate: within, history: {} }),
+    monthViewFor(withinStart),
+    "a start inside the last week stays on the lookback"
+  );
+  const older = addDaysISO(lookback, -1);
+  assertEqual(
+    viewForPlan({ anchorDate: older, history: {} }),
+    monthViewFor(older),
+    "a split that starts more than seven days ago opens that month"
+  );
+  const historyDate = addDaysISO(older, -40);
+  assertEqual(
+    viewForPlan({
+      anchorDate: older,
+      history: { [historyDate]: { label: "Rest" } },
+    }),
+    monthViewFor(historyDate),
+    "saved history older than the start opens that month"
+  );
+}
+
 function downloadSettings() {
   const blob = new Blob([JSON.stringify(exportSettings(), null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -1551,7 +1720,7 @@ function applyLoadedSettings(data) {
   state = settingsFromData(data);
   draft = cloneSeq(state.sequence);
   save();
-  view = monthViewFor(earliestRecordedISO(state));
+  view = viewForPlan(state);
   document.getElementById("apply-date").value = state.anchorDate;
   exitRangeMode();
   closePopover();
@@ -2086,12 +2255,57 @@ function renderTools() {
   actions.hidden = !rangeEnd;
 }
 
+function renderExercises() {
+  const list = document.getElementById("exercise-list");
+  const items = sanitizeExercises(state.exercises);
+  state.exercises = items;
+  list.replaceChildren();
+  if (!items.length) {
+    list.append(el("p", { class: "exercise-empty" }, "No exercises yet."));
+    return;
+  }
+  items.forEach((item) => {
+    const box = el("input", { type: "checkbox", "data-action": "exercise-done", "data-id": item.id });
+    box.checked = item.done;
+    const row = el("div", { class: item.done ? "exercise-row is-done" : "exercise-row" }, [
+      el("label", {}, [
+        box,
+        el("span", {}, item.name),
+      ]),
+      el("button", {
+        class: "icon-btn",
+        type: "button",
+        "data-action": "remove-exercise",
+        "data-id": item.id,
+        "aria-label": "Remove " + item.name,
+      }, "×"),
+    ]);
+    list.append(row);
+  });
+}
+
+function addExercise() {
+  const input = document.getElementById("exercise-name");
+  const name = cleanCustom(input.value);
+  if (!name) {
+    toast("Type an exercise name.");
+    return;
+  }
+  if (!Array.isArray(state.exercises)) state.exercises = [];
+  state.exercises.push({ id: uid(), name: name, done: false });
+  input.value = "";
+  save();
+  renderExercises();
+  input.focus();
+}
+
 function refresh() {
   recompute();
   renderHeader();
   renderStrip();
   renderCalendar();
   renderTools();
+  renderExercises();
   if (popoverDate) {
     const button = document.querySelector('.day[data-date="' + popoverDate + '"]');
     if (!button) closePopover();
@@ -2307,6 +2521,7 @@ function commitSequence(dateISO, seq, resetDraft) {
   state = applySequenceTo(state, dateISO, seq);
   save();
   if (resetDraft) draft = cloneSeq(state.sequence);
+  view = viewForPlan(state);
   renderEditorList();
   refresh();
 }
@@ -2561,12 +2776,49 @@ function onSidebarClick(event) {
     applySpan(rangeStart, rangeEnd, mode);
     return;
   }
+  if (button.id === "add-exercise") {
+    addExercise();
+    return;
+  }
+  if (button.id === "clear-exercise-ticks") {
+    const items = sanitizeExercises(state.exercises);
+    if (!items.some((item) => item.done)) {
+      toast("Nothing is ticked.");
+      return;
+    }
+    items.forEach((item) => { item.done = false; });
+    state.exercises = items;
+    save();
+    renderExercises();
+    toast("Ticks cleared. The names stay.");
+    return;
+  }
+  if (button.id === "clear-exercise-list") {
+    if (!sanitizeExercises(state.exercises).length) {
+      toast("The exercise list is already empty.");
+      return;
+    }
+    if (!confirm("Remove every exercise from the list?")) return;
+    state.exercises = [];
+    save();
+    renderExercises();
+    toast("Exercise list cleared.");
+    return;
+  }
+  if (action === "remove-exercise") {
+    state.exercises = sanitizeExercises(state.exercises).filter((item) => item.id !== button.dataset.id);
+    save();
+    renderExercises();
+    return;
+  }
   if (button.id === "reset-btn") {
     if (!confirm("Erase the saved schedule and start over from today?")) return;
+    const exercises = sanitizeExercises(state.exercises);
     state = defaultState();
+    state.exercises = exercises;
     draft = cloneSeq(state.sequence);
     save();
-    view = viewAroundToday();
+    view = viewForPlan(state);
     document.getElementById("apply-date").value = state.anchorDate;
     exitRangeMode();
     closePopover();
@@ -2608,7 +2860,7 @@ function changeMonthCount(delta) {
 function bind() {
   document.getElementById("jump-today").addEventListener("click", () => {
     const now = todayISO();
-    view = viewAroundToday();
+    view = viewForPlan(state);
     closePopover();
     refresh();
     const button = document.querySelector('.day[data-date="' + now + '"]:not(.is-outside)');
@@ -2653,6 +2905,23 @@ function bind() {
   document.getElementById("sidebar").addEventListener("input", (event) => {
     onSidebarInput(event);
     if (event.target.id === "next-n") renderTools();
+  });
+  document.getElementById("sidebar").addEventListener("change", (event) => {
+    const box = event.target;
+    if (!box || box.dataset.action !== "exercise-done") return;
+    const items = sanitizeExercises(state.exercises);
+    const item = items.find((row) => row.id === box.dataset.id);
+    if (!item) return;
+    item.done = box.checked;
+    state.exercises = items;
+    save();
+    const row = box.closest(".exercise-row");
+    if (row) row.classList.toggle("is-done", item.done);
+  });
+  document.getElementById("exercise-name").addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    addExercise();
   });
   document.addEventListener("click", (event) => {
     if (!popoverDate) return;
@@ -2708,7 +2977,7 @@ function init() {
   state = loadState();
   save();
   draft = cloneSeq(state.sequence);
-  view = viewAroundToday();
+  view = viewForPlan(state);
   document.getElementById("apply-date").value = state.anchorDate;
   bind();
   renderEditorList();

@@ -74,6 +74,16 @@ Click any date. At the bottom of the little window:
 
 Clear either one from the same window. An empty day can hold a note or a custom workout too.
 
+## Exercises
+
+On the right, between **Shift days** and **Key**, there is a list you fill in yourself. Use it for exercises you want to track through the week. It is not tied to any date on the calendar.
+
+Type a name and press **Add**, or press Enter. Each name gets a checkbox. Tick it when you have done that exercise, and untick it whenever you like. The × next to a name removes that exercise.
+
+**Clear ticks** removes the ticks and keeps the names, so you can use the same list again. **Clear the list** asks first, then removes every exercise.
+
+The list is saved with your settings and comes back when you load them. **Reset saved plan** leaves the list in place.
+
 ## Move through the months
 
 - **Today** brings you back to the current week.
@@ -82,11 +92,11 @@ Clear either one from the same window. An empty day can hold a note or a custom 
 
 ## Keep a copy
 
-**Save settings** downloads a file called `training-calendar-settings.json`. Keep it somewhere you will find it. It holds your split, your start date, skips, vacations, notes, and one-off workouts, including days that are already in the past.
+**Save settings** downloads a file called `training-calendar-settings.json`. Keep it somewhere you will find it. It holds your split, your start date, skips, vacations, notes, one-off workouts, and the exercise list, including days that are already in the past.
 
 **Load settings** reads that file and puts the saved plan back. This is how you move the plan to another computer or browser, or undo a stretch of changes you did not want to keep.
 
-**Reset saved plan** starts a fresh default split from today. The week before today stays on the calendar, empty. Reset does not delete the file you downloaded.
+**Reset saved plan** starts a fresh default split from today. The week before today stays on the calendar, empty. The exercise list stays. Reset does not delete the file you downloaded.
 
 ## A few things worth knowing
 
